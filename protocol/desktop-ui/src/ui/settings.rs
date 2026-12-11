@@ -532,6 +532,11 @@ impl Launcher {
             let mut measured = wide;
             let mut chip = |ui: &mut Ui, at: usize| {
                 let preset = Preset::ALL[at];
+                // An Apple TV runs on mains power: nothing for Battery saver to save.
+                if cfg!(target_os = "tvos") && preset == Preset::BatterySaver {
+                    measured[at] = 0.0;
+                    return;
+                }
                 let chip = section_chip(ui, preset_label(preset), chosen == Some(preset));
                 name_for_readers(ui, &chip, preset_label(preset), en("One-tap sets of resolution, frame rate and bitrate."));
                 self.focus_item(&chip, preset_key(preset), false);

@@ -17,6 +17,17 @@ use sdl3_sys::everything::*;
 use crate::live_glass::{Stage, LIVE_BACKDROP};
 use crate::live_glass::{self, Chain, Glass, Tier};
 
+/// A text field's keyboard on tvOS (`Gui::text_field`).
+#[derive(Clone, Copy, Debug, Default)]
+struct TextField {
+    focused: bool,
+    open: bool,
+    /// The Select that opened it is still down: its release belongs to it.
+    arming: bool,
+    /// The keyboard was asked for last frame: SDL's state then says whether it is still up.
+    shown: bool,
+}
+
 pub struct Gui {
     pub ctx: egui::Context,
     textures: HashMap<TextureId, *mut SDL_Texture>,
@@ -30,6 +41,11 @@ pub struct Gui {
     focused: bool,
     ime_composing: bool,
     ime_area: Option<([i32; 4], i32)>,
+    /// tvOS: a text field with focus asks for no keyboard until it is opened with Select, so moving
+    /// focus across one (the remote passes Settings' search on the way up) does not bring up the
+    /// full-screen keyboard. `focused` is whether a field had focus last frame, `open` whether the
+    /// player opened it.
+    text_field: TextField,
     /// Screen readers, once attached to the window (a11y.rs).
     a11y: Option<crate::a11y::Accessibility>,
     /// Whether the coming passes are worth a screen reader's tree (see [`Self::set_readable`]).
@@ -322,6 +338,7 @@ impl Gui {
             focused: true,
             ime_composing: false,
             ime_area: None,
+            text_field: TextField::default(),
             a11y: None,
             readable: true,
             ran: Instant::now(),
@@ -646,6 +663,24 @@ impl Gui {
                 SDL_EVENT_KEY_DOWN | SDL_EVENT_KEY_UP => {
                     let k = event.key;
                     self.sync_modifiers(modifiers_of(k.r#mod));
+                    // tvOS: Select on a field opens its keyboard and stops there; the keyboard's
+                    // own Return (Done) goes on to the field and closes it.
+                    if cfg!(target_os = "tvos") && key_of(k.key) == Some(Key::Enter) && self.text_field.focused {
+                        if !self.text_field.open {
+                            if k.down {
+                                self.text_field.open = true;
+                                self.text_field.arming = true;
+                            }
+                            return true;
+                        }
+                        if self.text_field.arming {
+                            self.text_field.arming = k.down;
+                            return true;
+                        }
+                        if !k.down {
+                            self.text_field.open = false;
+                        }
+                    }
                     if let Some(key) = key_of(k.key) {
                         if k.down {
                             let paste = (key == Key::V && self.modifiers.command)
@@ -822,8 +857,26 @@ impl Gui {
             a11y.update(window, update);
         }
         // SDL's own state, not a copy: a stream's text field starts and stops text input too.
+        let ime = if cfg!(target_os = "tvos") {
+            // A keyboard put away without Done (Menu) closes the field too, or it would come back.
+            // SAFETY: a live window.
+            if self.text_field.open && self.text_field.shown && !unsafe { SDL_TextInputActive(window) } {
+                self.text_field.open = false;
+            }
+            self.text_field.focused = output.ime.is_some();
+            if !self.text_field.focused {
+                self.text_field.open = false;
+            }
+            if !self.text_field.open {
+                self.text_field.arming = false;
+            }
+            self.text_field.shown = self.text_field.open;
+            output.ime.filter(|_| self.text_field.open)
+        } else {
+            output.ime
+        };
         // SAFETY: a live window.
-        unsafe { ime::sync_platform_text_input(window, &mut self.ime_area, output.ime, self.ctx.zoom_factor()) };
+        unsafe { ime::sync_platform_text_input(window, &mut self.ime_area, ime, self.ctx.zoom_factor()) };
         for command in &output.commands {
             if let egui::OutputCommand::CopyText(text) = command
                 && let Ok(text) = CString::new(text.as_str()) {

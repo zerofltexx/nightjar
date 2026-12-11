@@ -141,6 +141,12 @@ const APPLE_TV_HIDDEN: &[&str] = &[
     "cursor_shapes",
     "logs",
     "report_problem",
+    // Rows without a setting of their own, named by their action.
+    "mobile_bitrate",
+    "restart_nightjar",
+    "steamgriddb_key",
+    "igdb_client_id",
+    "igdb_client_secret",
 ];
 
 /// The sections an Apple TV is left with nothing in.
