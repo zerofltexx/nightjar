@@ -2,9 +2,9 @@
 
 use super::*;
 
-fn search_shortcut_label() -> &'static str {
-    // No key to name where no keyboard drives the app (an Apple TV).
-    if !crate::device::KEYBOARD_FIRST {
+fn search_shortcut_label(source: crate::input_source::InputSource) -> &'static str {
+    // No key to name with no keyboard in hand (an Apple TV's remote).
+    if !source.names_keys() {
         return "";
     }
     #[cfg(target_os = "macos")]
@@ -60,7 +60,7 @@ impl Launcher {
                 regular(TAB_FONT),
                 ink,
             );
-            let keycap = search_shortcut_label();
+            let keycap = search_shortcut_label(self.input_source);
             let keys = ui.painter().layout_no_wrap(
                 keycap.to_owned(),
                 regular(t::TYPE_CAPTION_SIZE),
@@ -545,6 +545,6 @@ mod tests {
         assert_eq!(page_margin(1280.0), 48.0);
         assert_eq!(page_margin(640.0), 24.0);
         assert_eq!(page_margin(3840.0), (3840.0 - CONTENT_MAX) / 2.0);
-        assert_eq!(search_shortcut_label(), if cfg!(target_os = "macos") { "\u{2318}K" } else { "Ctrl K" });
+        assert_eq!(search_shortcut_label(crate::input_source::InputSource::None), if cfg!(target_os = "macos") { "\u{2318}K" } else { "Ctrl K" });
     }
 }

@@ -66,18 +66,25 @@ pub(super) fn page_margin(width: f32) -> f32 {
     ((width - CONTENT_MAX) / 2.0).max((width * 0.0375).clamp(24.0, 48.0))
 }
 
+/// How far in from a side the chrome and pages keep, past the screen's safe area `inset` there: on
+/// an Apple TV the design's TV margin (`layout.safeTv`), at least the system's overscan; elsewhere
+/// 12 past the safe area (a notch held sideways).
+pub(super) fn side_clear(inset: f32) -> f32 {
+    if cfg!(target_os = "tvos") { crate::ui::design_tokens::LAYOUT_SAFE_TV.max(inset) } else { inset + 12.0 }
+}
+
 /// A page's left and right margins: [`page_margin`], or clear of the screen's safe area where
 /// that is wider (a TV's overscan, an iPhone's notch held sideways), as the top bar's capsules are.
 pub(super) fn page_margins(ctx: &egui::Context, width: f32) -> (f32, f32) {
     let margin = page_margin(width);
     let safe = safe_area::safe_area(ctx);
-    (margin.max(safe.left + 12.0), margin.max(safe.right + 12.0))
+    (margin.max(side_clear(safe.left)), margin.max(side_clear(safe.right)))
 }
 
 /// Where the brand sits in a window with `safe` insets: aligned to the top bar's `left_edge`.
 fn brand_rect_with_safe(screen: Rect, safe: safe_area::SafeAreaInsets) -> Rect {
     let margin = page_margin(screen.width());
-    let left = screen.left() + margin.max(safe.left + 12.0);
+    let left = screen.left() + margin.max(side_clear(safe.left));
     let width = if screen.width() >= WORDMARK_GOES_BELOW {
         BRAND_WORDED_W
     } else {
@@ -129,7 +136,7 @@ pub(super) fn brand_alpha(screen: Rect, slot_top: Option<f32>) -> f32 {
 /// respecting `safe.top` and `safe.left`.
 fn back_column_with_safe(screen: Rect, safe: safe_area::SafeAreaInsets) -> Rect {
     let margin = page_margin(screen.width());
-    let left = screen.left() + margin.max(safe.left + 12.0);
+    let left = screen.left() + margin.max(side_clear(safe.left));
     Rect::from_min_size(
         pos2(left, screen.top() + safe.top + BACK_HELD_AT),
         vec2(BACK_SIZE, PAGE_TOP - BACK_HELD_AT + BACK_SIZE),
@@ -202,8 +209,8 @@ impl Launcher {
         let safe = safe_area::safe_area(ctx);
         let use_bottom_tabs = safe_area::uses_bottom_tab_bar(ctx, screen);
         let margin = page_margin(screen.width());
-        let left_edge = screen.left() + margin.max(safe.left + 12.0);
-        let right_edge = screen.right() - margin.max(safe.right + 12.0);
+        let left_edge = screen.left() + margin.max(side_clear(safe.left));
+        let right_edge = screen.right() - margin.max(side_clear(safe.right));
         let bar = Rect::from_min_max(
             pos2(left_edge, screen.top() + BAR_TOP + safe.top),
             pos2(right_edge.max(left_edge + 120.0), screen.top() + BAR_TOP + safe.top + BAR_H),

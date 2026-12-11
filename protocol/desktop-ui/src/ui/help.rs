@@ -22,11 +22,12 @@ const SECTIONS: [(&str, &str); 6] = [
     (en("More help"), en("More help")),
 ];
 
-/// Whether this device has the section titled `section`: no keyboard shortcuts without a keyboard
-/// to drive the app, no sharing without files or a pasteboard (`crate::device`).
-fn shown(section: &str) -> bool {
+/// Whether this device has the section titled `section`: keyboard shortcuts where a keyboard is
+/// what `source` says is in hand (`InputSource::names_keys`), no sharing without files or a
+/// pasteboard (`crate::device`).
+fn shown(section: &str, source: crate::input_source::InputSource) -> bool {
     match section {
-        s if s == SECTIONS[1].1 => crate::device::KEYBOARD_FIRST,
+        s if s == SECTIONS[1].1 => source.names_keys(),
         s if s == SECTIONS[3].1 => crate::device::HAS_FILES || crate::device::HAS_CLIPBOARD,
         _ => true,
     }
@@ -80,6 +81,7 @@ impl Launcher {
     }
 
     pub(super) fn help_page(&mut self, ui: &mut Ui, view: &View<'_>, commands: &mut Vec<Command>) {
+        let source = self.input_source;
         let ctx = ui.ctx().clone();
         let jump_id = Id::unique("help-jump");
         let mut jump: Option<&'static str> = ctx.data(|d| d.get_temp(jump_id));
@@ -100,7 +102,7 @@ impl Launcher {
         head(ui, en("Getting started"), &mut jump);
         self.help_start(ui, width, view, commands);
 
-        if shown(en("Keyboard shortcuts")) {
+        if shown(en("Keyboard shortcuts"), self.input_source) {
             head(ui, en("Keyboard shortcuts"), &mut jump);
             self.help_keyboard(ui, width);
         }
@@ -108,7 +110,7 @@ impl Launcher {
         head(ui, en("Controllers"), &mut jump);
         self.help_controller(ui, width, view);
 
-        if shown(en("Sharing")) {
+        if shown(en("Sharing"), self.input_source) {
             head(ui, en("Sharing"), &mut jump);
             self.help_sharing(ui, width);
         }
@@ -131,7 +133,7 @@ impl Launcher {
         }
         let mut chips = ui.new_child(UiBuilder::new().id_salt("help-chips").max_rect(bar).layout(Layout::left_to_right(Align::Center).with_main_wrap(true)));
         chips.spacing_mut().item_spacing = vec2(space::S, space::S);
-        for (n, (name, section)) in SECTIONS.iter().filter(|(_, section)| shown(section)).enumerate() {
+        for (n, (name, section)) in SECTIONS.iter().filter(|(_, section)| shown(section, source)).enumerate() {
             let tone = if *section == current { Tone::Selected } else { Tone::Chip };
             let chip = button(&mut chips, None, tr(name), tone, Size::CHIP);
             self.focus_item(&chip, &format!("help-jump-{n}"), n == 0);
@@ -155,6 +157,7 @@ impl Launcher {
     }
 
     fn help_start(&mut self, ui: &mut Ui, width: f32, view: &View<'_>, commands: &mut Vec<Command>) {
+        let source = self.input_source;
         let style = Style::of(view.pads);
         let quit = self.settings.gamepad_quit_combo;
         let steps: [(&str, &str); 3] = [
@@ -184,7 +187,7 @@ impl Launcher {
                             }
                             self.add_host_dialog();
                         }
-                        if let Some(chord) = shortcuts::chord_for(Scope::Launcher, Action::AddPc).filter(|_| crate::device::KEYBOARD_FIRST) {
+                        if let Some(chord) = shortcuts::chord_for(Scope::Launcher, Action::AddPc).filter(|_| source.names_keys()) {
                             glyphs::show(ui, &glyphs::chord(chord, false));
                         }
                     });
@@ -200,7 +203,7 @@ impl Launcher {
                     ui.label(RichText::new(tr(Action::StreamControls.label())).font(semibold(text::CAPTION)).color(ON_SURFACE_VARIANT));
                     ui.add_space(space::XS);
                     let mut pieces = shortcuts::chord_for(Scope::Stream, Action::StreamControls)
-                        .filter(|_| crate::device::KEYBOARD_FIRST)
+                        .filter(|_| source.names_keys())
                         .map(|c| glyphs::chord(c, false))
                         .unwrap_or_default();
                     if let Some(pad) = shortcuts::pad_in(Scope::Stream).find(|b| b.action == Action::StreamControls) {

@@ -27,6 +27,11 @@ pub fn of(
     // SAFETY: union members read by event type.
     unsafe {
         match SDL_EventType(event.r#type) {
+            // An Apple TV's Siri Remote presses come as keys of SDL's global keyboard (id 0); a
+            // keyboard paired with it has an id of its own.
+            SDL_EVENT_KEY_DOWN if cfg!(target_os = "tvos") && event.key.which == SDL_KeyboardID(0) => {
+                Some(InputSource::Remote)
+            }
             SDL_EVENT_KEY_DOWN => Some(InputSource::Keyboard),
             SDL_EVENT_MOUSE_BUTTON_DOWN | SDL_EVENT_MOUSE_WHEEL | SDL_EVENT_FINGER_DOWN => {
                 Some(InputSource::None)

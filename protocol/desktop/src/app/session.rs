@@ -280,8 +280,13 @@ impl App {
         } else {
             None
         };
-        // An Apple TV, like gamescope, has a controller and a remote in hand and no keyboard.
-        let pad = (handheld::gamescope() || cfg!(target_os = "tvos"))
+        // Under gamescope the controller is the input; elsewhere the controller's combo is named
+        // when a controller or an Apple TV's remote was the last thing pressed and a controller is
+        // there to press it (the remote has none of its own).
+        let source = self.launcher.input_source;
+        let pad_in_hand = matches!(source, input_source::InputSource::Pad(_))
+            || (source == input_source::InputSource::Remote && !self.pads.pads.is_empty());
+        let pad = (handheld::gamescope() || (cfg!(target_os = "tvos") && pad_in_hand))
             .then(|| {
                 let style =
                     crate::glyphs::Style::of_brands(self.pads.pads.iter().map(gamepad::Pad::brand));
@@ -294,6 +299,7 @@ impl App {
             warning,
             (!notices.is_empty()).then_some(notices.as_str()),
             pad,
+            source.names_keys(),
         );
         if !toast.is_empty() {
             streaming.show_toast(toast);
@@ -1398,18 +1404,19 @@ pub(crate) const HDR_OFF_NOTE: &str =
 
 /// The toast a stream starts with: a network warning, the PyroWave fallback and what became of
 /// 4:4:4 and 10-bit SDR, else the way to the Control Center: `pad`, the controller's
-/// ([`pad_menu_hint`], under gamescope and on an Apple TV), or the stream hotkeys where there is
-/// a keyboard; else nothing.
+/// ([`pad_menu_hint`], under gamescope and on an Apple TV), or the stream hotkeys where `keys`
+/// (a keyboard in hand, `InputSource::names_keys`); else nothing.
 pub(crate) fn start_toast(
     warning: Option<&str>,
     color: Option<&str>,
     pad: Option<String>,
+    keys: bool,
 ) -> String {
     let lines: Vec<&str> = warning.into_iter().chain(color).collect();
     if !lines.is_empty() {
         lines.join("\n")
     } else {
-        pad.or_else(|| nightjar_desktop_ui::device::KEYBOARD_FIRST.then(controls_hint)).unwrap_or_default()
+        pad.or_else(|| keys.then(controls_hint)).unwrap_or_default()
     }
 }
 

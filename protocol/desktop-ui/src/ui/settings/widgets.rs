@@ -61,6 +61,7 @@ impl Launcher {
 
     /// The search field: a magnifier, the words, and a way to clear them. Ctrl+F reaches it.
     pub(super) fn search_field(&mut self, ui: &mut Ui) {
+        let keys_named = self.input_source.names_keys();
         let view = &mut self.settings_view;
         let width = ui.available_width();
         let (rect, _) = ui.allocate_exact_size(vec2(width, CONTROL_HEIGHT), Sense::hover());
@@ -104,7 +105,7 @@ impl Launcher {
         }
         // The shortcut, where the field is empty and waiting, and only where the placeholder ends
         // before it: a long one (French) in a narrow column keeps the field to itself.
-        if view.query.is_empty() && !focused && crate::device::KEYBOARD_FIRST {
+        if view.query.is_empty() && !focused && keys_named {
             let shortcut = if cfg!(target_os = "macos") { "Cmd+F" } else { tr("Ctrl+F") };
             let key = ui.painter().layout_no_wrap(shortcut.to_owned(), regular(text::CAPTION), *OUTLINE);
             let at = Pos2::new(rect.right() - 14.0 - key.size().x, rect.center().y - key.size().y / 2.0);

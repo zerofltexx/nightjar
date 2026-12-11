@@ -26,6 +26,9 @@ struct TextField {
     arming: bool,
     /// The keyboard was asked for last frame: SDL's state then says whether it is still up.
     shown: bool,
+    /// A paired keyboard, not the remote, was the last to press a key: a focused field takes its
+    /// typing at once, as on any computer.
+    keyboard: bool,
 }
 
 pub struct Gui {
@@ -663,9 +666,15 @@ impl Gui {
                 SDL_EVENT_KEY_DOWN | SDL_EVENT_KEY_UP => {
                     let k = event.key;
                     self.sync_modifiers(modifiers_of(k.r#mod));
+                    // tvOS: the remote's presses are SDL's global keyboard's (id 0), a paired
+                    // keyboard's its own.
+                    let remote = k.which == SDL_KeyboardID(0);
+                    if cfg!(target_os = "tvos") && k.down {
+                        self.text_field.keyboard = !remote;
+                    }
                     // tvOS: Select on a field opens its keyboard and stops there; the keyboard's
                     // own Return (Done) goes on to the field and closes it.
-                    if cfg!(target_os = "tvos") && key_of(k.key) == Some(Key::Enter) && self.text_field.focused {
+                    if cfg!(target_os = "tvos") && remote && key_of(k.key) == Some(Key::Enter) && self.text_field.focused {
                         if !self.text_field.open {
                             if k.down {
                                 self.text_field.open = true;
@@ -871,7 +880,7 @@ impl Gui {
                 self.text_field.arming = false;
             }
             self.text_field.shown = self.text_field.open;
-            output.ime.filter(|_| self.text_field.open)
+            output.ime.filter(|_| self.text_field.open || self.text_field.keyboard)
         } else {
             output.ime
         };

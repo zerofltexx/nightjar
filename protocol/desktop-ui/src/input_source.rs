@@ -20,10 +20,23 @@ pub enum InputSource {
     #[default]
     None,
     Keyboard,
+    /// An Apple TV's Siri Remote: its presses come as keys of no keyboard of their own.
+    Remote,
     Pad(Style),
 }
 
 impl InputSource {
+    /// Whether hints name a keyboard's keys: after a key on a real keyboard, and where a keyboard
+    /// drives the app (`device::KEYBOARD_FIRST`) with nothing pressed yet or a controller in hand;
+    /// never for an Apple TV's remote.
+    pub fn names_keys(self) -> bool {
+        match self {
+            InputSource::Keyboard => true,
+            InputSource::Remote => false,
+            InputSource::None | InputSource::Pad(_) => crate::device::KEYBOARD_FIRST,
+        }
+    }
+
     /// The key or button that does what has focus.
     pub fn go(self, swap_face_buttons: bool) -> Vec<Piece> {
         self.pieces(Hint::Go, swap_face_buttons)
@@ -43,9 +56,8 @@ impl InputSource {
     pub fn shared(self) -> shared::Source {
         match self {
             InputSource::None => shared::Source::Mouse,
-            // An Apple TV's keys come from its Siri Remote.
-            InputSource::Keyboard if cfg!(target_os = "tvos") => shared::Source::Remote,
             InputSource::Keyboard => shared::Source::Keyboard,
+            InputSource::Remote => shared::Source::Remote,
             InputSource::Pad(style) => shared::Source::Pad(style.0),
         }
     }
@@ -61,11 +73,11 @@ impl InputSource {
             Some(Glyph::Key("F")) => key(Key::F),
             Some(Glyph::Key(other)) => vec![Piece::Key(crate::strings::tr(other).to_owned())],
             // An Apple TV's remote names its select press and its Back button. Holding select opens
-            // nothing here, so More goes unsaid; the desktop has no remote at all.
-            Some(glyph @ (Glyph::RemoteOk | Glyph::RemoteBack)) if cfg!(target_os = "tvos") => {
+            // nothing here, so More goes unsaid.
+            Some(glyph @ (Glyph::RemoteOk | Glyph::RemoteBack)) => {
                 vec![Piece::Key(crate::strings::tr(glyph.en()).to_owned())]
             }
-            Some(Glyph::RemoteOk | Glyph::RemoteHoldOk | Glyph::RemoteBack) => Vec::new(),
+            Some(Glyph::RemoteHoldOk) => Vec::new(),
         }
     }
 }

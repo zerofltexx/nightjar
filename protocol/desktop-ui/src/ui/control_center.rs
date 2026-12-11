@@ -270,7 +270,7 @@ fn header(ui: &mut Ui, rect: Rect, frame: &Frame<'_>) -> f32 {
                 ui.painter().galley(pos2(rect.right() - w, rect.top() + 4.0), g, quiet);
                 w + 10.0
             }
-            InputSource::None => 0.0,
+            InputSource::None | InputSource::Remote => 0.0,
         }
     };
     let title = line(ui, frame.title, bold(text::CARD_TITLE), ink, (rect.width() - hint_w).max(80.0));
