@@ -429,7 +429,30 @@ pub(crate) fn local_day(secs: u64) -> i64 {
 }
 
 /// Registers crate-level callback hooks before SDL and the UI initialize.
+/// tvOS keeps the config directory in `Library/Caches`, which the system empties when storage runs
+/// low (`config::config_dir`). The files that matter are also kept where it can't reach: the
+/// pairing identity, which holds the client's private key, in the Keychain, the rest in the app's
+/// preferences. `Store::open` puts back whatever is missing.
+#[cfg(target_os = "tvos")]
+mod tvos_backup {
+    use super::ios_bridge::{self, Stored};
+
+    fn place(name: &str) -> Stored {
+        if name == "identity.json" { Stored::Keychain } else { Stored::Defaults }
+    }
+
+    pub(super) fn save(name: &str, bytes: &[u8]) -> bool {
+        ios_bridge::stored_write(place(name), name, bytes)
+    }
+
+    pub(super) fn load(name: &str) -> Option<Vec<u8>> {
+        ios_bridge::stored_read(place(name), name)
+    }
+}
+
 pub(crate) fn register_hooks() {
+    #[cfg(target_os = "tvos")]
+    config::set_backup(config::Backup { save: tvos_backup::save, load: tvos_backup::load });
     nightjar_desktop_config::register_internet_hook(nightjar_core::internet::set_enabled);
     shortcuts_runtime::register_hooks();
     platform_hooks::register(platform_hooks::PlatformHooks {

@@ -80,6 +80,10 @@ mod ffi {
         pub fn nj_ios_pasteboard_has_image() -> bool;
         pub fn nj_ios_pasteboard_read_png(out_data: *mut *mut u8, out_len: *mut usize) -> bool;
         pub fn nj_ios_free_buffer(ptr: *mut u8);
+        pub fn nj_ios_defaults_write(key: *const c_char, data: *const u8, len: usize) -> bool;
+        pub fn nj_ios_defaults_read(key: *const c_char, out_data: *mut *mut u8, out_len: *mut usize) -> bool;
+        pub fn nj_ios_keychain_write(key: *const c_char, data: *const u8, len: usize) -> bool;
+        pub fn nj_ios_keychain_read(key: *const c_char, out_data: *mut *mut u8, out_len: *mut usize) -> bool;
         pub fn nj_ios_pasteboard_write_png(data: *const u8, len: usize) -> bool;
         pub fn nj_ios_pasteboard_write_text_and_png(
             text: *const c_char,
@@ -400,6 +404,64 @@ pub fn pasteboard_read_png() -> Option<Vec<u8>> {
     }
     #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
     {
+        None
+    }
+}
+
+/// Where [`stored_write`] keeps a copy: the app's preferences, or the Keychain for secrets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stored {
+    Defaults,
+    Keychain,
+}
+
+/// Keeps `data` under `key` in NSUserDefaults or the Keychain, which survive tvOS emptying
+/// `Library/Caches`. False when it could not be kept.
+pub fn stored_write(place: Stored, key: &str, data: &[u8]) -> bool {
+    #[cfg(any(target_os = "ios", target_os = "tvos"))]
+    {
+        let Ok(key) = std::ffi::CString::new(key) else {
+            return false;
+        };
+        // SAFETY: `key` is NUL-terminated and `data` is valid for `data.len()` bytes; both are copied.
+        unsafe {
+            match place {
+                Stored::Defaults => ffi::nj_ios_defaults_write(key.as_ptr(), data.as_ptr(), data.len()),
+                Stored::Keychain => ffi::nj_ios_keychain_write(key.as_ptr(), data.as_ptr(), data.len()),
+            }
+        }
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+    {
+        let _ = (place, key, data);
+        false
+    }
+}
+
+/// What [`stored_write`] kept under `key`, if anything.
+pub fn stored_read(place: Stored, key: &str) -> Option<Vec<u8>> {
+    #[cfg(any(target_os = "ios", target_os = "tvos"))]
+    {
+        let key = std::ffi::CString::new(key).ok()?;
+        let mut ptr: *mut u8 = std::ptr::null_mut();
+        let mut len: usize = 0;
+        // SAFETY: On success `ptr` is a `malloc` buffer of `len` bytes freed by `nj_ios_free_buffer`.
+        let ok = unsafe {
+            match place {
+                Stored::Defaults => ffi::nj_ios_defaults_read(key.as_ptr(), &mut ptr, &mut len),
+                Stored::Keychain => ffi::nj_ios_keychain_read(key.as_ptr(), &mut ptr, &mut len),
+            }
+        };
+        if !ok || ptr.is_null() || len == 0 {
+            return None;
+        }
+        let bytes = unsafe { std::slice::from_raw_parts(ptr, len) }.to_vec();
+        unsafe { ffi::nj_ios_free_buffer(ptr) };
+        Some(bytes)
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
+    {
+        let _ = (place, key);
         None
     }
 }

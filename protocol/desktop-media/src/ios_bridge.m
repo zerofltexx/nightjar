@@ -17,6 +17,7 @@
 #endif
 #import <Foundation/Foundation.h>
 #import <Network/Network.h>
+#import <Security/Security.h>
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <arpa/inet.h>
@@ -1528,6 +1529,125 @@ size_t nj_ios_bonjour_poll(char *buf, size_t cap) {
             os_unfair_lock_unlock(&g_bonjour_lock);
         }
         return pos;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Persistent copies of config files: NSUserDefaults and the Keychain
+// ---------------------------------------------------------------------------
+// tvOS lets an app write files only to Library/Caches, which the system empties when storage runs
+// low. Config files the player can't lose (the PC list, settings, the pairing identity) are also
+// kept here and put back when they're missing. NSUserDefaults is small on tvOS (a warning at 512 KB,
+// termination at 1 MB); secrets go to the Keychain instead.
+
+static NSString *nj_ios_defaults_key(const char *key) {
+    NSString *name = key ? [NSString stringWithUTF8String:key] : nil;
+    return name ? [@"nightjar.config." stringByAppendingString:name] : nil;
+}
+
+static bool nj_ios_copy_out(NSData *data, uint8_t **out_data, size_t *out_len) {
+    if (!data || data.length == 0) {
+        return false;
+    }
+    uint8_t *copy = (uint8_t *)malloc(data.length);
+    if (!copy) {
+        return false;
+    }
+    memcpy(copy, data.bytes, data.length);
+    *out_data = copy;
+    *out_len = data.length;
+    return true;
+}
+
+bool nj_ios_defaults_write(const char *key, const uint8_t *data, size_t len) {
+    @autoreleasepool {
+        NSString *name = nj_ios_defaults_key(key);
+        if (!name || !data) {
+            return false;
+        }
+        [[NSUserDefaults standardUserDefaults] setObject:[NSData dataWithBytes:data length:len] forKey:name];
+        return true;
+    }
+}
+
+bool nj_ios_defaults_read(const char *key, uint8_t **out_data, size_t *out_len) {
+    if (!out_data || !out_len) {
+        return false;
+    }
+    *out_data = NULL;
+    *out_len = 0;
+    @autoreleasepool {
+        NSString *name = nj_ios_defaults_key(key);
+        if (!name) {
+            return false;
+        }
+        return nj_ios_copy_out([[NSUserDefaults standardUserDefaults] dataForKey:name], out_data, out_len);
+    }
+}
+
+// A generic password item per key, readable once the device has been unlocked after a restart. On
+// tvOS it lives in the keychain every Apple TV user shares, like the NSUserDefaults copies: a
+// per-user item would vanish on a user switch while the PC list it belongs to stayed.
+static NSMutableDictionary *nj_ios_keychain_query(const char *key) {
+    NSString *account = key ? [NSString stringWithUTF8String:key] : nil;
+    if (!account) {
+        return nil;
+    }
+    NSMutableDictionary *query = [@{
+        (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService: @"io.github.ramazankara.nightjar.config",
+        (__bridge id)kSecAttrAccount: account,
+    } mutableCopy];
+#if TARGET_OS_TV
+    query[(__bridge id)kSecUseUserIndependentKeychain] = @YES;
+#endif
+    return query;
+}
+
+bool nj_ios_keychain_write(const char *key, const uint8_t *data, size_t len) {
+    @autoreleasepool {
+        NSMutableDictionary *query = nj_ios_keychain_query(key);
+        if (!query || !data) {
+            return false;
+        }
+        NSDictionary *values = @{
+            (__bridge id)kSecValueData: [NSData dataWithBytes:data length:len],
+            (__bridge id)kSecAttrAccessible: (__bridge id)kSecAttrAccessibleAfterFirstUnlock,
+        };
+        OSStatus status = SecItemUpdate((__bridge CFDictionaryRef)query, (__bridge CFDictionaryRef)values);
+        if (status == errSecItemNotFound) {
+            [query addEntriesFromDictionary:values];
+            status = SecItemAdd((__bridge CFDictionaryRef)query, NULL);
+        }
+        if (status != errSecSuccess) {
+            NSLog(@"Nightjar keychain write of %s failed: %d", key, (int)status);
+        }
+        return status == errSecSuccess;
+    }
+}
+
+bool nj_ios_keychain_read(const char *key, uint8_t **out_data, size_t *out_len) {
+    if (!out_data || !out_len) {
+        return false;
+    }
+    *out_data = NULL;
+    *out_len = 0;
+    @autoreleasepool {
+        NSMutableDictionary *query = nj_ios_keychain_query(key);
+        if (!query) {
+            return false;
+        }
+        query[(__bridge id)kSecReturnData] = @YES;
+        query[(__bridge id)kSecMatchLimit] = (__bridge id)kSecMatchLimitOne;
+        CFTypeRef result = NULL;
+        OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)query, &result);
+        if (status != errSecSuccess) {
+            if (status != errSecItemNotFound) {
+                NSLog(@"Nightjar keychain read of %s failed: %d", key, (int)status);
+            }
+            return false;
+        }
+        return nj_ios_copy_out((__bridge_transfer NSData *)result, out_data, out_len);
     }
 }
 
