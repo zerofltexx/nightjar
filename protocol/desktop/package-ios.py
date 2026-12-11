@@ -438,6 +438,18 @@ def compile_tv_brand_assets(app, work, deploy, sdk):
     return {}, False
 
 
+def sdk_build_keys(sdk):
+    """The DT* keys Xcode writes into every app's Info.plist. Sideloading signers read DTPlatformName
+    to pick the provisioning profile's platform: without it an Apple TV app gets an iOS profile."""
+    version = output("xcrun", "--sdk", sdk, "--show-sdk-version")
+    return {
+        "DTPlatformName": sdk,
+        "DTPlatformVersion": version,
+        "DTSDKName": f"{sdk}{version}",
+        "DTSDKBuild": output("xcrun", "--sdk", sdk, "--show-sdk-build-version"),
+    }
+
+
 def copy_licenses(notices, prefix):
     """Copies GPL/third-party notices and FFmpeg patches into the bundle's Licenses/ directory."""
     notices.mkdir(parents=True, exist_ok=True)
@@ -615,6 +627,7 @@ def main():
             has_asset_catalog=has_asset_catalog,
             platform=platform,
         )
+        info.update(sdk_build_keys(sdk))
         with (app / "Info.plist").open("wb") as plist_file:
             plistlib.dump(info, plist_file, fmt=plistlib.FMT_BINARY)
 
