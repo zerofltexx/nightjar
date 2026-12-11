@@ -49,5 +49,10 @@ fn an_emptied_config_directory_gets_its_kept_files_back() {
     .unwrap();
     let store = Store::at(dir.clone()).unwrap();
     assert_eq!(store.settings().width, 1920);
+
+    // A file written before there was a copy (an older build) gets one when the store opens.
+    KEPT.lock().unwrap().remove("hosts.json");
+    Store::at(dir.clone()).unwrap();
+    assert!(KEPT.lock().unwrap().contains_key("hosts.json"));
     let _ = std::fs::remove_dir_all(&dir);
 }

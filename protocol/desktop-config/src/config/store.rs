@@ -245,12 +245,18 @@ fn back_up_copy(path: &Path, bytes: &[u8]) {
     }
 }
 
-/// Puts back each backed-up file missing from `dir` from its kept copy.
+/// Puts back each backed-up file missing from `dir` from its kept copy, and keeps a first copy of
+/// one that has none yet (written before there was a backup, by an older build).
 fn restore_backups(dir: &Path) {
     let Some(backup) = BACKUP.get() else { return };
     for name in BACKED_UP_FILES {
         let path = dir.join(name);
         if path.exists() {
+            if (backup.load)(name).is_none() {
+                if let Ok(bytes) = std::fs::read(&path) {
+                    back_up_copy(&path, &bytes);
+                }
+            }
             continue;
         }
         if let Some(bytes) = (backup.load)(name) {
