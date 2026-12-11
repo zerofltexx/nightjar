@@ -494,7 +494,8 @@ pub(crate) enum ToTop {
 /// runs out at the window's edges, and the wheel works anywhere on it. Only the words and covers keep
 /// the margin. Returns how far it has scrolled.
 pub(super) fn page_scroll(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug + Copy, to_top: ToTop, add: impl FnOnce(&mut Ui)) -> f32 {
-    page_scroll_from(ui, id, to_top, chrome::PAGE_TOP, add)
+    let top = chrome::page_top(ui.ctx());
+    page_scroll_from(ui, id, to_top, top, add)
 }
 
 /// [`page_scroll`] for a page whose head starts `top` down, with no chrome to clear.
@@ -593,7 +594,8 @@ pub(crate) fn section(ui: &mut Ui, title: &str) {
 
 /// A section heading, white as every label (amber is the action's); scrolls itself to the top when `jump` names it (a section chip was used).
 pub(super) fn section_at(ui: &mut Ui, title: &str, jump: &mut Option<&'static str>) {
-    section_below(ui, title, jump, chrome::PAGE_TOP);
+    let below = chrome::page_top(ui.ctx());
+    section_below(ui, title, jump, below);
 }
 
 /// [`section_at`] for a page that keeps `below` of the window's top over its rows (the chrome, and

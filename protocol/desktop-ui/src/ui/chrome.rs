@@ -12,6 +12,12 @@ pub(super) const BAR_TOP: f32 = 20.0;
 pub(super) const BAR_H: f32 = t::SIZE_TOP_CAPSULE_HEIGHT;
 /// Where a page's content starts: Home's hero, or a page's own first line.
 pub(super) const PAGE_TOP: f32 = 88.0;
+
+/// [`PAGE_TOP`] below the screen's top safe area (a TV's overscan margin, an iPhone's notch held
+/// upright), where the chrome's capsules sit too: what a page measures "below the chrome" from.
+pub(super) fn page_top(ctx: &egui::Context) -> f32 {
+    PAGE_TOP + safe_area::safe_area(ctx).top
+}
 /// The brand's width with its wordmark, near enough.
 const BRAND_WORDED_W: f32 = 118.0;
 /// The round Back, at rest at the head of a page and held in the brand's place once scrolled there.

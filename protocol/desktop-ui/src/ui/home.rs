@@ -249,7 +249,7 @@ impl Launcher {
                     ui.spacing_mut().item_spacing.y = 0.0;
                     let mut first = true;
                     // The hero's art lies under everything on the page, from its top.
-                    let under = Under { slot: ui.painter().add(egui::Shape::Noop), page_top: ui.cursor().top() - chrome::PAGE_TOP };
+                    let under = Under { slot: ui.painter().add(egui::Shape::Noop), page_top: ui.cursor().top() - chrome::page_top(ui.ctx()) };
                     // A failed read stays on screen beside the last good data.
                     for host in &view.hosts.list {
                         if let Some(error) = &host.native.error {

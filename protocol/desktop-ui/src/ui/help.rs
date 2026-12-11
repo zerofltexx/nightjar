@@ -80,7 +80,7 @@ impl Launcher {
         let chips_h = ctx.data(|d| d.get_temp::<f32>(chips_id)).unwrap_or(Size::CHIP.height);
         let (slot, _) = ui.allocate_exact_size(vec2(width, chips_h), Sense::hover());
         ui.add_space(space::S);
-        let below = chrome::PAGE_TOP + chips_h + space::S;
+        let below = chrome::page_top(&ctx) + chips_h + space::S;
         let mut heads: Vec<(&'static str, f32)> = Vec::new();
         let mut head = |ui: &mut Ui, title: &'static str, jump: &mut Option<&'static str>| {
             heads.push((title, ui.cursor().top() + space::L));
@@ -109,7 +109,7 @@ impl Launcher {
         // The section in view: the last whose heading has reached the chips' foot.
         let view_top = ui.clip_rect().top();
         let current = heads.iter().rev().find(|(_, y)| *y <= view_top + below + space::L).map_or(SECTIONS[0].1, |(title, _)| *title);
-        let top = slot.top().max(view_top + chrome::PAGE_TOP);
+        let top = slot.top().max(view_top + chrome::page_top(&ctx));
         let bar = Rect::from_min_size(Pos2::new(slot.left(), top), vec2(width, chips_h));
         if top > slot.top() {
             // Held: the page goes by under a backing of its own, not through the chips.

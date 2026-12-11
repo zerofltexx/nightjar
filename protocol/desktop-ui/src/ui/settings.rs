@@ -360,7 +360,7 @@ impl Launcher {
         let rows_rect = if wide {
             let height_id = Id::unique("settings-side-height");
             let height = ui.data(|d| d.get_temp::<f32>(height_id)).unwrap_or(0.0);
-            let view_top = ui.clip_rect().top() + chrome::PAGE_TOP;
+            let view_top = ui.clip_rect().top() + chrome::page_top(ui.ctx());
             let fits = height <= ui.clip_rect().bottom() - view_top;
             let top = if fits { page.top().max(view_top) } else { page.top() };
             let list = Rect::from_min_max(Pos2::new(page.left(), top), Pos2::new(page.left() + SIDE_LIST_W, page.bottom()));

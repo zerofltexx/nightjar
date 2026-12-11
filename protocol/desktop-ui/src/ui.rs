@@ -545,7 +545,7 @@ impl Launcher {
         let backdrop_slot = under.add(egui::Shape::Noop);
         let margin = chrome::page_margin(full.width());
         let content = Rect::from_min_max(
-            Pos2::new(full.left() + margin, full.top() + chrome::PAGE_TOP),
+            Pos2::new(full.left() + margin, full.top() + chrome::page_top(&ctx)),
             Pos2::new(full.right() - margin, full.bottom() - 16.0),
         );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(content).layout(Layout::top_down(Align::Min)));
@@ -565,9 +565,8 @@ impl Launcher {
         self.settle_play(&view, &sources, &mut commands);
         let brand = self.top_bar(&ctx, &view, blocked, &mut commands);
         self.back_slot = None;
-        let safe = safe_area::safe_area(&ctx);
         // Every page scrolls whole beneath the chrome, so whatever is revealed rests below it.
-        self.scroll_inset = chrome::PAGE_TOP + safe.top;
+        self.scroll_inset = chrome::page_top(&ctx);
         ui.add_enabled_ui(!blocked, |ui| {
             match self.screen {
                 Screen::Home => {
