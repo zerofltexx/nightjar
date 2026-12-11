@@ -104,7 +104,7 @@ impl Launcher {
         }
         // The shortcut, where the field is empty and waiting, and only where the placeholder ends
         // before it: a long one (French) in a narrow column keeps the field to itself.
-        if view.query.is_empty() && !focused {
+        if view.query.is_empty() && !focused && crate::device::KEYBOARD_FIRST {
             let shortcut = if cfg!(target_os = "macos") { "Cmd+F" } else { tr("Ctrl+F") };
             let key = ui.painter().layout_no_wrap(shortcut.to_owned(), regular(text::CAPTION), *OUTLINE);
             let at = Pos2::new(rect.right() - 14.0 - key.size().x, rect.center().y - key.size().y / 2.0);

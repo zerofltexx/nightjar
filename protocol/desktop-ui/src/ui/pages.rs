@@ -13,8 +13,10 @@ impl Launcher {
                 self.dialog = Dialog::Shortcut { id: None, name: String::new(), chord: String::new(), error: None };
                 self.focus_dialog = true;
             }
-            if quiet_button(ui, "Import…").clicked() { commands.push(Command::ImportShortcuts); }
-            if quiet_button(ui, "Export…").clicked() { commands.push(Command::ExportShortcuts); }
+            if crate::device::HAS_FILES {
+                if quiet_button(ui, "Import…").clicked() { commands.push(Command::ImportShortcuts); }
+                if quiet_button(ui, "Export…").clicked() { commands.push(Command::ExportShortcuts); }
+            }
         });
         ui.add_space(16.0);
         column(ui, SETTINGS_W, |ui| {
@@ -301,7 +303,7 @@ impl Launcher {
                 Some(CheckState::Done(report)) => remote_report(ui, report),
             }
             self.connection_address(ui, host, commands);
-            if caps.has(nightjar_policy::http::Feature::SharedFolders) {
+            if caps.has(nightjar_policy::http::Feature::SharedFolders) && crate::device::HAS_FILES {
                 self.shared_folders(ui, id, commands);
             }
             if caps.has(nightjar_policy::http::Feature::Coop) {

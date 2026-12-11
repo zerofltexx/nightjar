@@ -1175,7 +1175,7 @@ impl App {
         // mouse or touch (or mid-drag), route events to egui without leaking stray clicks to the PC.
         let orb_visible = !self.overlay.osc_editor.active
             && ui::stream_hud::floating_button_visible_for(
-                cfg!(any(target_os = "ios", target_os = "tvos")),
+                cfg!(target_os = "ios"),
                 streaming.floating_button_enabled(),
                 streaming.is_captured_relative(),
                 streaming.is_focused(),

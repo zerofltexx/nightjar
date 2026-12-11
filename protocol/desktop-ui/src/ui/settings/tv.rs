@@ -114,6 +114,38 @@ const HIDDEN: &[&str] = &[
 /// Sections with no row left on a TV, left out of its section list.
 const HIDDEN_SECTIONS: &[&str] = &[en("Display & image"), en("Advanced"), en("Debug")];
 
+/// An Apple TV streams with the iPhone's media engine, so it keeps what webOS leaves out (picture,
+/// pacing, upscaling, HDR) and leaves out what an iPhone does (`ios::hides`, `ios::is_ios_only`)
+/// and what this box has no part for: a mouse, a keyboard to drive the app, a pasteboard, a
+/// microphone, a cellular link, files, and a touch screen for the floating button.
+const APPLE_TV_HIDDEN: &[&str] = &[
+    "disable_ui_gamepad",
+    "mouse_mode",
+    "mouse_speed",
+    "keyboard_follows_text_fields",
+    "clipboard_sync",
+    "capture_system_keys",
+    "system_keys_fullscreen_only",
+    "right_alt_as_meta",
+    "swap_macos_modifiers",
+    "keyboard_shortcuts",
+    "microphone",
+    "mic_echo_cancel",
+    "mic_noise_suppression",
+    "mic_auto_gain",
+    "mic_gain",
+    "client_roaming",
+    "roaming_metered",
+    "floating_stream_button",
+    "input_only_any_host",
+    "cursor_shapes",
+    "logs",
+    "report_problem",
+];
+
+/// The sections an Apple TV is left with nothing in.
+const APPLE_TV_HIDDEN_SECTIONS: &[&str] = &[en("Mouse & keyboard"), en("Advanced")];
+
 /// Whether PyroWave is on offer. A webOS TV decodes in its video hardware, which has no PyroWave;
 /// an Apple TV decodes it on its processor as an iPhone does.
 pub(super) fn pyrowave_offered(tv: bool) -> bool {
@@ -121,10 +153,17 @@ pub(super) fn pyrowave_offered(tv: bool) -> bool {
 }
 
 pub(super) fn hides(id: &str) -> bool {
-    HIDDEN.contains(&id)
+    if cfg!(target_os = "tvos") {
+        APPLE_TV_HIDDEN.contains(&id) || super::ios::hides(id)
+    } else {
+        HIDDEN.contains(&id)
+    }
 }
 
 pub(super) fn hides_section(name: &str) -> bool {
+    if cfg!(target_os = "tvos") {
+        return APPLE_TV_HIDDEN_SECTIONS.contains(&name);
+    }
     HIDDEN_SECTIONS.contains(&name)
 }
 

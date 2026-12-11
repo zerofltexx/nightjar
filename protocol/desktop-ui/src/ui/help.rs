@@ -22,6 +22,16 @@ const SECTIONS: [(&str, &str); 6] = [
     (en("More help"), en("More help")),
 ];
 
+/// Whether this device has the section titled `section`: no keyboard shortcuts without a keyboard
+/// to drive the app, no sharing without files or a pasteboard (`crate::device`).
+fn shown(section: &str) -> bool {
+    match section {
+        s if s == SECTIONS[1].1 => crate::device::KEYBOARD_FIRST,
+        s if s == SECTIONS[3].1 => crate::device::HAS_FILES || crate::device::HAS_CLIPBOARD,
+        _ => true,
+    }
+}
+
 /// The common problems on Windows and Linux and their one-line fixes (`docs/TROUBLESHOOTING.md`).
 /// Only Windows asks about private networks.
 const PROBLEMS: [(&str, &str); 5] = [
@@ -90,14 +100,18 @@ impl Launcher {
         head(ui, en("Getting started"), &mut jump);
         self.help_start(ui, width, view, commands);
 
-        head(ui, en("Keyboard shortcuts"), &mut jump);
-        self.help_keyboard(ui, width);
+        if shown(en("Keyboard shortcuts")) {
+            head(ui, en("Keyboard shortcuts"), &mut jump);
+            self.help_keyboard(ui, width);
+        }
 
         head(ui, en("Controllers"), &mut jump);
         self.help_controller(ui, width, view);
 
-        head(ui, en("Sharing"), &mut jump);
-        self.help_sharing(ui, width);
+        if shown(en("Sharing")) {
+            head(ui, en("Sharing"), &mut jump);
+            self.help_sharing(ui, width);
+        }
 
         head(ui, en("Troubleshooting"), &mut jump);
         self.help_problems(ui, width, commands);
@@ -117,7 +131,7 @@ impl Launcher {
         }
         let mut chips = ui.new_child(UiBuilder::new().id_salt("help-chips").max_rect(bar).layout(Layout::left_to_right(Align::Center).with_main_wrap(true)));
         chips.spacing_mut().item_spacing = vec2(space::S, space::S);
-        for (n, (name, section)) in SECTIONS.iter().enumerate() {
+        for (n, (name, section)) in SECTIONS.iter().filter(|(_, section)| shown(section)).enumerate() {
             let tone = if *section == current { Tone::Selected } else { Tone::Chip };
             let chip = button(&mut chips, None, tr(name), tone, Size::CHIP);
             self.focus_item(&chip, &format!("help-jump-{n}"), n == 0);
@@ -170,7 +184,7 @@ impl Launcher {
                             }
                             self.add_host_dialog();
                         }
-                        if let Some(chord) = shortcuts::chord_for(Scope::Launcher, Action::AddPc) {
+                        if let Some(chord) = shortcuts::chord_for(Scope::Launcher, Action::AddPc).filter(|_| crate::device::KEYBOARD_FIRST) {
                             glyphs::show(ui, &glyphs::chord(chord, false));
                         }
                     });
@@ -185,7 +199,10 @@ impl Launcher {
                 _ => {
                     ui.label(RichText::new(tr(Action::StreamControls.label())).font(semibold(text::CAPTION)).color(ON_SURFACE_VARIANT));
                     ui.add_space(space::XS);
-                    let mut pieces = shortcuts::chord_for(Scope::Stream, Action::StreamControls).map(|c| glyphs::chord(c, false)).unwrap_or_default();
+                    let mut pieces = shortcuts::chord_for(Scope::Stream, Action::StreamControls)
+                        .filter(|_| crate::device::KEYBOARD_FIRST)
+                        .map(|c| glyphs::chord(c, false))
+                        .unwrap_or_default();
                     if let Some(pad) = shortcuts::pad_in(Scope::Stream).find(|b| b.action == Action::StreamControls) {
                         let press = style.stream_press_with(pad, quit, self.settings.back_opens_menu, self.settings.gamepad_menu_combo);
                         // No controller way ("Off") goes unsaid beside the keyboard's.
@@ -370,20 +387,23 @@ impl Launcher {
                 separator(ui);
                 ui.add_space(space::S);
             }
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.set_width((ui.available_width() - 200.0).max(160.0));
-                    ui.label(RichText::new(tr("Anything else")).font(semibold(text::BODY)).color(ON_SURFACE));
-                    ui.label(RichText::new(tr("Attach nightjar.log from the log folder to a bug report.")).font(regular(text::LABEL)).color(ON_SURFACE_VARIANT));
+            // The log folder is a file to share: not on a device without files.
+            if crate::device::HAS_FILES {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width((ui.available_width() - 200.0).max(160.0));
+                        ui.label(RichText::new(tr("Anything else")).font(semibold(text::BODY)).color(ON_SURFACE));
+                        ui.label(RichText::new(tr("Attach nightjar.log from the log folder to a bug report.")).font(regular(text::LABEL)).color(ON_SURFACE_VARIANT));
+                    });
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let logs = quiet_button(ui, "Open log folder");
+                        self.focus_item(&logs, "help-logs", false);
+                        if logs.clicked() {
+                            commands.push(Command::OpenLogs);
+                        }
+                    });
                 });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let logs = quiet_button(ui, "Open log folder");
-                    self.focus_item(&logs, "help-logs", false);
-                    if logs.clicked() {
-                        commands.push(Command::OpenLogs);
-                    }
-                });
-            });
+            }
         });
     }
 

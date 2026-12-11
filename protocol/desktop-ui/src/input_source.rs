@@ -43,6 +43,8 @@ impl InputSource {
     pub fn shared(self) -> shared::Source {
         match self {
             InputSource::None => shared::Source::Mouse,
+            // An Apple TV's keys come from its Siri Remote.
+            InputSource::Keyboard if cfg!(target_os = "tvos") => shared::Source::Remote,
             InputSource::Keyboard => shared::Source::Keyboard,
             InputSource::Pad(style) => shared::Source::Pad(style.0),
         }
@@ -58,7 +60,11 @@ impl InputSource {
             Some(Glyph::Escape) => key(Key::Escape),
             Some(Glyph::Key("F")) => key(Key::F),
             Some(Glyph::Key(other)) => vec![Piece::Key(crate::strings::tr(other).to_owned())],
-            // The desktop has no TV remote.
+            // An Apple TV's remote names its select press and its Back button. Holding select opens
+            // nothing here, so More goes unsaid; the desktop has no remote at all.
+            Some(glyph @ (Glyph::RemoteOk | Glyph::RemoteBack)) if cfg!(target_os = "tvos") => {
+                vec![Piece::Key(crate::strings::tr(glyph.en()).to_owned())]
+            }
             Some(Glyph::RemoteOk | Glyph::RemoteHoldOk | Glyph::RemoteBack) => Vec::new(),
         }
     }

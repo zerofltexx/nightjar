@@ -3,6 +3,10 @@
 use super::*;
 
 fn search_shortcut_label() -> &'static str {
+    // No key to name where no keyboard drives the app (an Apple TV).
+    if !crate::device::KEYBOARD_FIRST {
+        return "";
+    }
     #[cfg(target_os = "macos")]
     {
         "⌘K"

@@ -287,7 +287,7 @@ impl Streaming {
                 }
                 SDL_EVENT_MOUSE_MOTION => {
                     let m = event.motion;
-                    if (self.facts.touch || cfg!(any(target_os = "ios", target_os = "tvos"))) && self.captured && matches!(m.which, SDL_TOUCH_MOUSEID | SDL_PEN_MOUSEID) { return; }
+                    if (self.facts.touch || cfg!(target_os = "ios")) && self.captured && matches!(m.which, SDL_TOUCH_MOUSEID | SDL_PEN_MOUSEID) { return; }
                     if !self.captured && !crate::handheld::gamescope() && !SDL_CursorVisible() {
                         SDL_ShowCursor();
                     }
@@ -325,7 +325,7 @@ impl Streaming {
                         }
                         return;
                     }
-                    if (self.facts.touch || cfg!(any(target_os = "ios", target_os = "tvos"))) && self.captured && matches!(b.which, SDL_TOUCH_MOUSEID | SDL_PEN_MOUSEID) { return; }
+                    if (self.facts.touch || cfg!(target_os = "ios")) && self.captured && matches!(b.which, SDL_TOUCH_MOUSEID | SDL_PEN_MOUSEID) { return; }
                     if !self.captured {
                         if b.down && !self.curtain_down() {
                             if self.facts.role == AppRole::RemoteMonitor {
@@ -500,7 +500,7 @@ impl Streaming {
                                 safe_pt,
                                 density_val.clamp(1.0, 4.0),
                                 super::mobile_runtime::effective_safe_area_fit(
-                                    self.settings.safe_area_fit && cfg!(any(target_os = "ios", target_os = "tvos")),
+                                    self.settings.safe_area_fit && cfg!(target_os = "ios"),
                                     self.settings.video_scaling,
                                 ),
                                 self.settings.picture_position_x,
