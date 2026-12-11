@@ -103,11 +103,11 @@ fn sample_battery_percent() -> Option<u8> {
     {
         read_linux_battery_sysfs(std::path::Path::new("/sys/class/power_supply"))
     }
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "tvos"))]
     {
         crate::ios_bridge::battery_percent()
     }
-    #[cfg(not(any(windows, target_os = "linux", target_os = "ios")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "ios", target_os = "tvos")))]
     {
         None
     }

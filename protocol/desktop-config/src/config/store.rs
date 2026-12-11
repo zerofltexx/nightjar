@@ -209,7 +209,7 @@ pub fn config_dir() -> std::io::Result<PathBuf> {
     match std::env::var_os("NIGHTJAR_CONFIG_DIR") {
         Some(dir) => Ok(PathBuf::from(dir)),
         None => {
-            #[cfg(target_os = "ios")]
+            #[cfg(any(target_os = "ios", target_os = "tvos"))]
             {
                 // iOS app sandbox stores persistent app data under $HOME/Library/Application Support.
                 if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {

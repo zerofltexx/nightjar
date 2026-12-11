@@ -229,9 +229,9 @@ pub enum Event {
     },
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
 static IOS_BONJOUR_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
 static IOS_BONJOUR_ACTIVE: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
@@ -310,7 +310,7 @@ impl Hosts {
     /// Starts looking for PCs on the network again, when it could not start (a network not up yet,
     /// or its port held). True when it runs now.
     pub fn search_again(&mut self) -> bool {
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "tvos"))]
         {
             if !self.discovering {
                 self._mdns = self.start_discovery();
@@ -319,7 +319,7 @@ impl Hosts {
             }
             return self.discovering;
         }
-        #[cfg(not(target_os = "ios"))]
+        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
         {
             if self._mdns.is_none() {
                 self._mdns = self.start_discovery();
@@ -330,7 +330,7 @@ impl Hosts {
     }
 
     pub(super) fn start_discovery(&self) -> Option<mdns_sd::ServiceDaemon> {
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "tvos"))]
         {
             let _ = MDNS_SERVICE;
             if !crate::ios_bridge::start_bonjour_browser() {
@@ -375,7 +375,7 @@ impl Hosts {
             }
             None
         }
-        #[cfg(not(target_os = "ios"))]
+        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
         {
             let daemon = mdns_sd::ServiceDaemon::new().ok()?;
             let receiver = daemon.browse(MDNS_SERVICE).ok()?;
@@ -440,7 +440,7 @@ impl Hosts {
     /// woken (`waking`) and those in their recheck window are: a wake waits for its PC's answer,
     /// and a quit or a stream's end for the PC's new state. The others wait for the window.
     pub fn poll(&mut self, shown: bool, waking: Option<u64>) {
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "tvos"))]
         {
             self.discovering = IOS_BONJOUR_ACTIVE.load(std::sync::atomic::Ordering::Acquire);
         }

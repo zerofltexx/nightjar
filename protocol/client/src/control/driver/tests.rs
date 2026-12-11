@@ -8,11 +8,7 @@ mod wake;
 /// A code [`datagram_lost`] takes for packet loss: network unreachable.
 const UNREACHABLE: i32 = if cfg!(windows) {
     10051
-} else if cfg!(any(
-    target_os = "macos",
-    target_os = "ios",
-    target_os = "freebsd"
-)) {
+} else if cfg!(any(target_os = "macos", target_os = "ios", target_os = "tvos", target_os = "freebsd")) {
     51
 } else {
     101

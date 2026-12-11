@@ -484,6 +484,7 @@ pub fn user_agent(version: &str, target_os: &str) -> String {
         "windows" => "Windows",
         "macos" => "macOS",
         "ios" => "iOS",
+        "tvos" => "tvOS",
         _ => "Linux",
     };
     format!("Nightjar/{version} ({os})")

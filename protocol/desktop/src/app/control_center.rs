@@ -76,7 +76,7 @@ fn surface(ctx: &egui::Context) -> Surface {
 
 /// The modules and cards the stream offers now, with `saved` shortcuts of the user's own.
 fn dock_now(s: &Streaming, overlay: &StreamOverlay, pads: &Gamepads, saved: usize) -> nightjar_policy::control_center::Dock {
-    let is_ios = cfg!(target_os = "ios");
+    let is_ios = cfg!(any(target_os = "ios", target_os = "tvos"));
     let available = stream_menu::Available {
         keyboard: is_ios,
         pc_keyboard: is_ios || overlay.pc_keyboard.visible,

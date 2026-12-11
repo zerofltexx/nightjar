@@ -10,9 +10,9 @@ pub(crate) fn session_now_ns() -> i64 {
 }
 
 pub(crate) fn display_of(window: *mut SDL_Window) -> Display {
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "tvos"))]
     let ios_info = ios_bridge::display_info(ios_bridge::uikit_window(window));
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
     let ios_info = None;
     display_of_with_info(window, ios_info)
 }
@@ -23,7 +23,7 @@ pub(crate) fn display_of_with_info(
     window: *mut SDL_Window,
     ios_info: Option<ios_bridge::DisplayInfo>,
 ) -> Display {
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "tvos"))]
     {
         if let Some(info) = ios_info {
             let (mut w, mut h) = (0, 0);
@@ -51,7 +51,7 @@ pub(crate) fn display_of_with_info(
             };
         }
     }
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
     let _ = ios_info;
     // SAFETY: a live window; the mode pointer is owned by SDL.
     unsafe {
@@ -77,7 +77,7 @@ pub(crate) fn mobile_context_with_info(
     zoom: f32,
     ios_info: Option<ios_bridge::DisplayInfo>,
 ) -> ui::safe_area::MobileContext {
-    if !cfg!(target_os = "ios") {
+    if !cfg!(any(target_os = "ios", target_os = "tvos")) {
         let _ = (window, zoom, ios_info);
         return ui::safe_area::MobileContext::default();
     }
@@ -626,7 +626,7 @@ pub(crate) fn init_sdl() -> Result<(), String> {
     // context on X11 as well (Wayland's always is), as moonlight-qt forces it.
     #[cfg(target_os = "linux")]
     sdl::set_hint(SDL_HINT_VIDEO_FORCE_EGL, c"1");
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "tvos"))]
     {
         sdl::set_hint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, c"2");
         sdl::set_hint(
@@ -675,7 +675,7 @@ pub(crate) fn init_sdl() -> Result<(), String> {
     let subsystems = SDL_INIT_VIDEO | gamepads | SDL_INIT_EVENTS;
     // On macOS and iOS the first stream opens Core Audio / AVAudioSession lazily.
     // Enumerating a cold audio driver on startup can block launch before the first frame draws.
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "tvos")))]
     let subsystems = subsystems | SDL_INIT_AUDIO;
     sdl::screen_sleeps_outside_streams();
     // macOS, for the whole app: SDL reads it only in SDL_Init, so a change of the main Window
@@ -712,11 +712,11 @@ pub(crate) fn choose_renderer_gpu(
     hosts: &[config::HostRecord],
     profiles: &config::Profiles,
 ) -> (bool, bool) {
-    #[cfg(any(target_os = "macos", target_os = "ios", windows))]
+    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos", windows))]
     let _ = (settings, hosts, profiles);
-    #[cfg(any(target_os = "macos", target_os = "ios", windows))]
+    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos", windows))]
     let gpu = false; // Start the launcher in SDR (8-bit BGRA on Windows, Metal SDR on Apple); streams switch as needed.
-    #[cfg(not(any(target_os = "macos", target_os = "ios", windows)))]
+    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "tvos", windows)))]
     let gpu = settings.needs_gpu() || hosts.iter()
         .any(|host| host.settings.as_ref().is_some_and(config::Overrides::needs_gpu) || host.app_settings.values().any(config::Overrides::needs_gpu))
         || profiles.entries.iter().any(|profile| profile.settings.needs_gpu());
@@ -774,7 +774,7 @@ pub(crate) fn open_window_and_renderer(
     let (width, height) = handheld::start_size(kms::active(), screen, zoom);
     // SAFETY: window and renderer creation on the main thread.
     let (window, renderer, wake_event) = unsafe {
-        let flags = if cfg!(target_os = "ios") {
+        let flags = if cfg!(any(target_os = "ios", target_os = "tvos")) {
             SDL_WINDOW_FULLSCREEN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY
         } else {
             create_window_flags(start, defer_fullscreen)
@@ -788,7 +788,7 @@ pub(crate) fn open_window_and_renderer(
         if window.is_null() {
             return Err(format!("No window: {}", sdl::error()));
         }
-        if !cfg!(target_os = "ios") {
+        if !cfg!(any(target_os = "ios", target_os = "tvos")) {
             window_place::set_minimum_size(window);
             if let Some(point) = second_screen::point() {
                 if !window_place::move_to_display_at(window, point) {
@@ -845,9 +845,9 @@ pub(crate) fn configure_display_tearing(
     launcher: &mut Launcher,
     display: Display,
 ) {
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "tvos")))]
     let _ = window;
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "tvos"))]
     {
         if let Some(info) = ios_bridge::display_info(ios_bridge::uikit_window(window)) {
             eprintln!(

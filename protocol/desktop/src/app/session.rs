@@ -140,7 +140,7 @@ impl App {
         {
             streaming.mobile.pad_layout_portrait = layout;
         }
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "tvos"))]
         {
             let ui_win = ios_bridge::uikit_window(self.window);
             let with_mic = settings.microphone
@@ -601,7 +601,7 @@ impl App {
         self.overlay.pc_keyboard.visible = false;
         let (stop, teardown) = streaming.finish(self.window, &mut self.pads);
         self.ui_feedback.resume_after_stream();
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "tvos"))]
         {
             let ui_win = ios_bridge::uikit_window(self.window);
             ios_bridge::request_orientation(
@@ -699,9 +699,9 @@ impl App {
         self.second_screen_step();
         let window = self.window;
         let renderer = self.renderer;
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "tvos"))]
         let ios_info = ios_bridge::display_info(ios_bridge::uikit_window(window));
-        #[cfg(not(target_os = "ios"))]
+        #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
         let ios_info: Option<ios_bridge::DisplayInfo> = None;
         let display = startup::display_of_with_info(window, ios_info);
         self.overlay.cached_ios_info = ios_info;
@@ -715,7 +715,7 @@ impl App {
         let Some((streaming, _)) = self.streaming.as_mut() else {
             return;
         };
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "tvos"))]
         if let Some(info) = ios_info {
             streaming
                 .mobile
@@ -1040,7 +1040,7 @@ impl App {
         // The stream ends on it (`render_device_ended`); the launcher then makes the renderer again.
         // SAFETY: reading the event type.
         self.note_render_device(SDL_EventType(unsafe { event.r#type }));
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos"))]
         if self.take_pairing_url(event) {
             return;
         }
@@ -1175,7 +1175,7 @@ impl App {
         // mouse or touch (or mid-drag), route events to egui without leaking stray clicks to the PC.
         let orb_visible = !self.overlay.osc_editor.active
             && ui::stream_hud::floating_button_visible_for(
-                cfg!(target_os = "ios"),
+                cfg!(any(target_os = "ios", target_os = "tvos")),
                 streaming.floating_button_enabled(),
                 streaming.is_captured_relative(),
                 streaming.is_focused(),

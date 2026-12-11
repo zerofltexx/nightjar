@@ -441,7 +441,7 @@ pub(super) fn default_settings() -> Settings {
         minimize_to_tray: false,
         pointer_region_lock: false,
         disable_ui_gamepad: false,
-        floating_stream_button: cfg!(target_os = "ios"),
+        floating_stream_button: cfg!(any(target_os = "ios", target_os = "tvos")),
         touch_mode: nightjar_policy::touch_modes::TouchMode::Trackpad,
         three_finger_tap: nightjar_policy::touch_modes::FingerTapAction::ControlCenter,
         four_finger_tap: nightjar_policy::touch_modes::FingerTapAction::Keyboard,

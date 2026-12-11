@@ -336,7 +336,7 @@ impl Launcher {
             custom_fps: None,
             controller_key: String::new(),
             tv: false,
-            ios: cfg!(target_os = "ios"),
+            ios: cfg!(any(target_os = "ios", target_os = "tvos")),
             controller_mapping: crate::gamepad_types::Mapping::default(),
             controller_test: false,
             input_source: crate::input_source::InputSource::None,

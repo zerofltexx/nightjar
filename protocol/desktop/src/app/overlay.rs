@@ -258,7 +258,7 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
         }
     }
     let curtain = s.curtain_view();
-    let osc_visible = cfg!(target_os = "ios")
+    let osc_visible = cfg!(any(target_os = "ios", target_os = "tvos"))
         && nightjar_policy::onscreen_pad::should_show_onscreen_pad(
             s.settings.show_onscreen_controls,
             s.settings.osc_auto_hide,
@@ -276,7 +276,7 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
     s.mobile.osc_was_active = osc_visible;
     let floating_orb_shown = !overlay.osc_editor.active
         && ui::stream_hud::floating_button_visible_for(
-            cfg!(target_os = "ios"),
+            cfg!(any(target_os = "ios", target_os = "tvos")),
             s.floating_button_enabled(),
             s.is_captured_relative(),
             s.is_focused(),

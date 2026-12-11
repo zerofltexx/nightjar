@@ -158,7 +158,7 @@ pub(super) fn send_wheel(w: &SDL_MouseWheelEvent, q: &mut nightjar_core::input::
 impl Streaming {
     /// Whether Apple Command↔Alt and Option↔Win modifier swapping is active for this stream.
     pub(super) fn swap_macos_modifiers(&self) -> bool {
-        cfg!(any(target_os = "macos", target_os = "ios")) && self.settings.swap_macos_modifiers
+        cfg!(any(target_os = "macos", target_os = "ios", target_os = "tvos")) && self.settings.swap_macos_modifiers
     }
 
     /// What the input filter may send while the loop waits in the present: what this loop would
@@ -287,7 +287,7 @@ impl Streaming {
                 }
                 SDL_EVENT_MOUSE_MOTION => {
                     let m = event.motion;
-                    if (self.facts.touch || cfg!(target_os = "ios")) && self.captured && matches!(m.which, SDL_TOUCH_MOUSEID | SDL_PEN_MOUSEID) { return; }
+                    if (self.facts.touch || cfg!(any(target_os = "ios", target_os = "tvos"))) && self.captured && matches!(m.which, SDL_TOUCH_MOUSEID | SDL_PEN_MOUSEID) { return; }
                     if !self.captured && !crate::handheld::gamescope() && !SDL_CursorVisible() {
                         SDL_ShowCursor();
                     }
@@ -325,7 +325,7 @@ impl Streaming {
                         }
                         return;
                     }
-                    if (self.facts.touch || cfg!(target_os = "ios")) && self.captured && matches!(b.which, SDL_TOUCH_MOUSEID | SDL_PEN_MOUSEID) { return; }
+                    if (self.facts.touch || cfg!(any(target_os = "ios", target_os = "tvos"))) && self.captured && matches!(b.which, SDL_TOUCH_MOUSEID | SDL_PEN_MOUSEID) { return; }
                     if !self.captured {
                         if b.down && !self.curtain_down() {
                             if self.facts.role == AppRole::RemoteMonitor {
@@ -373,7 +373,7 @@ impl Streaming {
                     if SDL_GetTouchDeviceType(f.touchID) != SDL_TOUCH_DEVICE_DIRECT {
                         return;
                     }
-                    if cfg!(target_os = "ios") {
+                    if cfg!(any(target_os = "ios", target_os = "tvos")) {
                         let mut win_size = (0, 0);
                         SDL_GetWindowSize(window, &mut win_size.0, &mut win_size.1);
                         let (win_w, win_h) = (win_size.0.max(1) as f32, win_size.1.max(1) as f32);
@@ -500,7 +500,7 @@ impl Streaming {
                                 safe_pt,
                                 density_val.clamp(1.0, 4.0),
                                 super::mobile_runtime::effective_safe_area_fit(
-                                    self.settings.safe_area_fit && cfg!(target_os = "ios"),
+                                    self.settings.safe_area_fit && cfg!(any(target_os = "ios", target_os = "tvos")),
                                     self.settings.video_scaling,
                                 ),
                                 self.settings.picture_position_x,

@@ -542,12 +542,12 @@ fn the_color_probe_runs_once_per_decoder() {
 #[test]
 fn a_stream_starts_with_what_became_of_4_4_4_and_10_bit_next_to_the_warning() {
     shortcuts::isolate_thread_hotkeys_for_test();
-    let prefix = if cfg!(any(target_os = "macos", target_os = "ios")) {
+    let prefix = if cfg!(any(target_os = "macos", target_os = "ios", target_os = "tvos")) {
         "Control+Option+Shift"
     } else {
         "Ctrl+Alt+Shift"
     };
-    let ctrl = if cfg!(any(target_os = "macos", target_os = "ios")) {
+    let ctrl = if cfg!(any(target_os = "macos", target_os = "ios", target_os = "tvos")) {
         "Control"
     } else {
         "Ctrl"

@@ -223,8 +223,8 @@ fn modifiers_of(m: SDL_Keymod) -> Modifiers {
         alt: has(SDL_KMOD_ALT),
         ctrl,
         shift: has(SDL_KMOD_SHIFT),
-        mac_cmd: cfg!(any(target_os = "macos", target_os = "ios")) && has(SDL_KMOD_GUI),
-        command: if cfg!(any(target_os = "macos", target_os = "ios")) { has(SDL_KMOD_GUI) } else { ctrl },
+        mac_cmd: cfg!(any(target_os = "macos", target_os = "ios", target_os = "tvos")) && has(SDL_KMOD_GUI),
+        command: if cfg!(any(target_os = "macos", target_os = "ios", target_os = "tvos")) { has(SDL_KMOD_GUI) } else { ctrl },
     }
 }
 
