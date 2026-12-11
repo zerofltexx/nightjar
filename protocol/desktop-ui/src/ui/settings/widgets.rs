@@ -436,7 +436,8 @@ pub(super) fn settings_row(
             });
         } else {
         ui.horizontal(|ui| {
-            let text_w = (ui.available_width() - CONTROL_W - reset_w - space::L).max(180.0);
+            let row_w = ui.available_width();
+            let text_w = (row_w - CONTROL_W - reset_w - space::L).max(180.0);
             let painter = ui.painter().clone();
             let label_g = painter.layout(tr(label).to_owned(), semibold(text::BODY), *ON_SURFACE, text_w);
             // With keys or a controller in the hand the focused row's hint wraps whole and the row
@@ -444,7 +445,12 @@ pub(super) fn settings_row(
             // from under it: the hint keeps one line and its whole text comes as a tooltip.
             let open_id = Id::unique(("settings-hint-open", label));
             let was_open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
-            let hint_g = if was_open {
+            // On an Apple TV the focused row's hint runs the row's whole width under the label and
+            // the control, two lines and not a narrow column of six beside an empty one.
+            let across = cfg!(target_os = "tvos") && was_open && state.is_none();
+            let hint_g = if across {
+                painter.layout(tr(hint).to_owned(), regular(text::CAPTION), *ON_SURFACE_VARIANT, row_w)
+            } else if was_open {
                 painter.layout(tr(hint).to_owned(), regular(text::CAPTION), *ON_SURFACE_VARIANT, text_w)
             } else {
                 let mut job = egui::text::LayoutJob::simple_singleline(tr(hint).to_owned(), regular(text::CAPTION), *ON_SURFACE_VARIANT);
@@ -458,10 +464,16 @@ pub(super) fn settings_row(
             let full = label_h + GAP + hint_h + note_h;
             // Where a list choice's box lands under it: where the value comes from sits beside it.
             let to_state = (COMBO_HEIGHT + 18.0).max(full + GAP);
-            let height = state_g.as_ref().map_or(full, |g| to_state + g.size().y);
+            // The label's line, as tall as the control beside it, when the hint goes under both.
+            let top_h = label_h.max(COMBO_HEIGHT);
+            let height = if across { top_h + GAP + hint_h + note_h } else { state_g.as_ref().map_or(full, |g| to_state + g.size().y) };
             let (text_rect, text) = ui.allocate_exact_size(vec2(text_w, height), Sense::hover());
             if state.is_some() {
                 ui.with_layout(Layout::right_to_left(Align::Min), |ui| out = Some(control(ui)));
+            } else if across {
+                let free = ui.available_rect_before_wrap();
+                let slot = Rect::from_min_max(Pos2::new(free.left(), text_rect.top()), Pos2::new(free.right(), text_rect.top() + top_h));
+                ui.scope_builder(UiBuilder::new().max_rect(slot).layout(Layout::right_to_left(Align::Center)), |ui| out = Some(control(ui)));
             } else {
                 // Centred on the row as it is with a one-line hint: a hint that wraps grows the row
                 // downwards and the control stays under the pointer that opened it.
@@ -492,11 +504,13 @@ pub(super) fn settings_row(
             // A layered row keeps its lines in place; another one centres its label until the hint comes.
             let top = if state.is_some() {
                 content.top()
+            } else if across {
+                content.top() + (top_h - label_h) / 2.0
             } else {
                 content.center().y - (label_h + note_h + t * (GAP + hint_h)) / 2.0
             };
             painter.galley(Pos2::new(text_rect.left(), top), label_g, *ON_SURFACE);
-            let mut below = top + label_h + GAP;
+            let mut below = if across { content.top() + top_h + GAP } else { top + label_h + GAP };
             if t > 0.01 {
                 painter.galley_with_override_text_color(Pos2::new(text_rect.left(), below), hint_g, ON_SURFACE_VARIANT.gamma_multiply(t));
             }

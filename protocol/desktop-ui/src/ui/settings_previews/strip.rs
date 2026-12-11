@@ -88,10 +88,7 @@ pub(in crate::ui) fn recommended_strip(
     ];
 
     let avail = ui.available_width().clamp(180.0, crate::ui::SETTINGS_W);
-    // Three across from 600 dp; an Apple TV's column beside the section list is about 620, where a
-    // card's caption ("Auto (recommended)") would be cut, so it takes three from 760.
-    let three_from = if cfg!(target_os = "tvos") { 760.0 } else { 600.0 };
-    let cols = if avail >= three_from {
+    let cols = if avail >= 600.0 {
         3
     } else if avail >= 390.0 {
         2
@@ -189,7 +186,9 @@ fn paint_chip(ui: &mut Ui, rect: Rect, chip: &StripChip<'_>) {
         regular(text::CAPTION),
         *ON_SURFACE_VARIANT,
     );
-    val_job.wrap = egui::text::TextWrapping::truncate_at_width((text_w - 11.0).max(24.0));
+    // Two lines before an ellipsis: a narrow card ("Auto (recommended)" beside an Apple TV's
+    // section list) keeps the whole value.
+    val_job.wrap = egui::text::TextWrapping { max_rows: 2, ..egui::text::TextWrapping::wrap_at_width((text_w - 11.0).max(24.0)) };
     let val_g = painter.layout_job(val_job);
 
     let block_h = title_g.size().y + 3.0 + val_g.size().y;
@@ -198,6 +197,7 @@ fn paint_chip(ui: &mut Ui, rect: Rect, chip: &StripChip<'_>) {
 
     let val_y = top + block_h - val_g.size().y;
     let dot_color = if high_contrast() { *ACCENT_TEXT } else { *MOON };
-    painter.circle_filled(pos2(text_left + 3.0, val_y + val_g.size().y / 2.0), 3.0, dot_color);
+    let first_line = val_g.rows.first().map_or(val_g.size().y, |row| row.height());
+    painter.circle_filled(pos2(text_left + 3.0, val_y + first_line / 2.0), 3.0, dot_color);
     painter.galley(pos2(text_left + 10.0, val_y), val_g, *ON_SURFACE_VARIANT);
 }
