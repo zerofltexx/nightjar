@@ -717,8 +717,8 @@ impl Launcher {
                 s.hdr,
                 s.renderer == crate::config::Renderer::Auto,
             );
-            // A TV has no GPU decoder to ask (its PyroWave streams as Automatic).
-            let gpu_decoder_error = if s.codec.is_pyrowave() && !self.tv {
+            // A TV without PyroWave has no decoder to ask (its PyroWave streams as Automatic).
+            let gpu_decoder_error = if s.codec.is_pyrowave() && tv::pyrowave_offered(self.tv) {
                 run_gpu_probe(ui, probe_device, gpu_mode, ten_bit, auto_renderer)
             } else {
                 None

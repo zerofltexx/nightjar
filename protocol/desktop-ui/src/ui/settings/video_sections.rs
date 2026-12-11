@@ -319,11 +319,12 @@ pub(super) fn draw_video_sections(
             }).response
         });
     }
-    // A TV decodes in its video hardware, which has no PyroWave: it is left off the list, and a
-    // PyroWave saved on another device reads as the Automatic the TV streams with.
+    // A TV without PyroWave (`tv::pyrowave_offered`) leaves it off the list, and a PyroWave saved
+    // on another device reads as the Automatic the TV streams with.
     let tv = rows.tv;
+    let pyrowave = super::tv::pyrowave_offered(tv);
     setting_row(ui, s, rows, &["codec"], "Video codec", "Video compression format. Leave on Automatic unless video stalls; try H.264 for widest compatibility.", |ui, s| {
-        let shown = if tv && s.codec.is_pyrowave() { tv_codec_name(s.codec) } else { codec_name(s.codec).to_owned() };
+        let shown = if !pyrowave && s.codec.is_pyrowave() { tv_codec_name(s.codec) } else { codec_name(s.codec).to_owned() };
         Combo::from_id_salt("codec")
             .selected_text(shown)
             .show_ui(ui, |ui| {
@@ -332,7 +333,7 @@ pub(super) fn draw_video_sections(
                 }
                 // Apple devices decode PyroWave on the processor where the GPU decoder cannot.
                 let menu_error = if tv || cfg!(any(target_os = "macos", target_os = "ios", target_os = "tvos")) { None } else { gpu_probe(ui) };
-                if !tv && menu_error.is_none() {
+                if pyrowave && menu_error.is_none() {
                     for codec in [CodecPreference::PyroWave, CodecPreference::PyroWave444] {
                         ui.selectable_value(&mut s.codec, codec, codec_name(codec));
                     }

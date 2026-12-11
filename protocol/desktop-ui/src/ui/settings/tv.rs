@@ -114,6 +114,12 @@ const HIDDEN: &[&str] = &[
 /// Sections with no row left on a TV, left out of its section list.
 const HIDDEN_SECTIONS: &[&str] = &[en("Display & image"), en("Advanced"), en("Debug")];
 
+/// Whether PyroWave is on offer. A webOS TV decodes in its video hardware, which has no PyroWave;
+/// an Apple TV decodes it on its processor as an iPhone does.
+pub(super) fn pyrowave_offered(tv: bool) -> bool {
+    !tv || cfg!(target_os = "tvos")
+}
+
 pub(super) fn hides(id: &str) -> bool {
     HIDDEN.contains(&id)
 }
