@@ -262,6 +262,26 @@ pub fn local_steam_running() -> bool {
     ok && code == STILL_ACTIVE.0 as u32
 }
 
+/// Whether `id` is an Apple TV remote as SDL's GameController driver shows it: Apple's vendor id
+/// and no shoulder buttons. tvOS 14 and later give every controller SDL does not know by name
+/// Apple's 0x05ac/0x0004, and SDL's own Siri Remote check goes by a category name tvOS does not
+/// always report; every real controller (Xbox, PlayStation, Switch, MFi) has L1/LB.
+fn is_tv_remote(id: SDL_JoystickID) -> bool {
+    // SAFETY: read-only SDL queries by instance id; the mapping string is SDL's to free.
+    unsafe {
+        if SDL_GetGamepadVendorForID(id) != 0x05ac {
+            return false;
+        }
+        let mapping = SDL_GetGamepadMappingForID(id);
+        if mapping.is_null() {
+            return false;
+        }
+        let shoulders = std::ffi::CStr::from_ptr(mapping).to_string_lossy().contains("leftshoulder:");
+        SDL_free(mapping.cast());
+        !shoulders
+    }
+}
+
 impl Gamepads {
     /// Snapshot for `nightjar-desktop-ui` without exposing `sdl3-sys`.
     pub fn view(&self) -> PadsView {
@@ -427,6 +447,10 @@ impl Gamepads {
         let mut used: Vec<u8> = self.pads.iter().map(|p| p.index).collect();
         used.extend(self.sc26.used_indices());
         if self.forwarded_here(id) {
+            return Ok(());
+        }
+        if cfg!(target_os = "tvos") && is_tv_remote(id) {
+            eprintln!("nightjar: controller {}: an Apple TV remote, not a controller for the PC", id.0);
             return Ok(());
         }
         let Some(index) = (0..MAX_PADS as u8).find(|i| !used.contains(i)) else {
