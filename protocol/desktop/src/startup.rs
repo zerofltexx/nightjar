@@ -664,6 +664,10 @@ pub(crate) fn init_sdl() -> Result<(), String> {
         sdl::set_hint(SDL_HINT_RETURN_KEY_HIDES_IME, c"1");
         ios_bridge::start_network_monitor();
     }
+    // The Siri Remote drives the launcher with its keys (arrows, Return, Escape for Menu). As a
+    // joystick it would also reach the PC as a second controller, a DualSense nobody holds.
+    #[cfg(target_os = "tvos")]
+    sdl::set_hint(SDL_HINT_TV_REMOTE_AS_JOYSTICK, c"0");
     // Keep Alt+Tab and the Windows key for the host while the keyboard is grabbed.
     sdl::set_hint(SDL_HINT_ALLOW_ALT_TAB_WHILE_GRABBED, c"0");
     sdl::set_hint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, c"0");
