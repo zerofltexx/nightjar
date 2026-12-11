@@ -117,8 +117,8 @@ pub struct Launcher {
     custom_size: Option<Screen>,
     custom_fps: Option<Screen>,
     pub controller_key: String,
-    /// Drawn on a TV (the webOS app): Settings leaves out what only the desktop app does
-    /// (`settings::tv`).
+    /// Drawn on a TV (the webOS and Apple TV apps): Settings leaves out what only the desktop app
+    /// does (`settings::tv`).
     pub tv: bool,
     /// Drawn on iOS / iPadOS: Settings hides desktop-only rows and exposes mobile touch,
     /// orientation, on-screen controls, and haptics settings (`settings::ios`).
@@ -335,8 +335,8 @@ impl Launcher {
             custom_size: None,
             custom_fps: None,
             controller_key: String::new(),
-            tv: false,
-            ios: cfg!(any(target_os = "ios", target_os = "tvos")),
+            tv: cfg!(target_os = "tvos"),
+            ios: cfg!(target_os = "ios"),
             controller_mapping: crate::gamepad_types::Mapping::default(),
             controller_test: false,
             input_source: crate::input_source::InputSource::None,

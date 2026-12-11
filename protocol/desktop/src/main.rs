@@ -803,7 +803,9 @@ fn init_app_inner(
     gui.set_refresh(display.refresh_hz);
     shortcuts::set_hotkeys(store.hotkeys());
     let mut launcher = Launcher::new(settings.clone(), profiles, store.shortcuts(), display);
-    launcher.ios = cfg!(any(target_os = "ios", target_os = "tvos"));
+    launcher.ios = cfg!(target_os = "ios");
+    // The Apple TV app draws the webOS app's TV interface: a remote or a controller, no touch.
+    launcher.tv = cfg!(target_os = "tvos");
     launcher.hdr_display = sdl::display_hdr_capable(window, renderer);
     launcher.profiles.screen = screen_of(window);
     launcher.hdr_calibration_store = store.hdr_calibrations();

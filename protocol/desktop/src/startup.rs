@@ -108,8 +108,13 @@ pub(crate) fn mobile_context_with_info(
             right: safe_pt.right / zoom,
         },
         keyboard_bottom: kb_pt / zoom,
-        form: ui::safe_area::classify_form_factor(true, is_pad, width_pt, height_pt),
-        touch_device: true,
+        // tvOS: a TV at couch distance, driven by the Siri Remote or a controller.
+        form: if cfg!(target_os = "tvos") {
+            nightjar_policy::viewport_scale::FormFactor::Tv
+        } else {
+            ui::safe_area::classify_form_factor(true, is_pad, width_pt, height_pt)
+        },
+        touch_device: !cfg!(target_os = "tvos"),
     }
 }
 
