@@ -118,7 +118,8 @@ pub(super) const MOBILE_BITRATES_KBPS: [u32; 8] = [0, 3_000, 5_000, 10_000, 15_0
 
 /// The page lays the section list beside the rows from this width on; below it, chips.
 const SIDE_LIST_FROM: f32 = 940.0;
-const SIDE_LIST_W: f32 = 236.0;
+/// The section list's width; narrower on an Apple TV, whose 960 dp canvas keeps it beside the rows.
+const SIDE_LIST_W: f32 = if cfg!(target_os = "tvos") { 208.0 } else { 236.0 };
 const SIDE_INSET: f32 = 6.0;
 const SIDE_ITEM_H: f32 = 44.0;
 /// The width a row's control column takes, as on the other settings pages.
@@ -351,7 +352,9 @@ impl Launcher {
                 return;
             }
         }
-        let wide = ui.available_width() >= SIDE_LIST_FROM;
+        // An Apple TV lists the sections down the side, as its own Settings does: a remote's Down
+        // then always goes into the rows, never along a wrapped run of chips.
+        let wide = cfg!(target_os = "tvos") || ui.available_width() >= SIDE_LIST_FROM;
         let page = ui.available_rect_before_wrap();
         let mut entries: Vec<(&'static str, Id)> = Vec::new();
         let mut side_bottom = page.top();
@@ -428,10 +431,13 @@ impl Launcher {
         let keys = !matches!(self.input_source, crate::input_source::InputSource::None);
         column.data_mut(|d| d.insert_temp(Id::unique(KEYS_IN_HAND), keys));
         let screen = self.screen;
-        // Android's Presets, above the rows of a section they change; a PC's, game's or profile's
-        // settings and a search have none.
+        self.section_title(&mut column);
+        // Android's Presets, under the section's title and above the rows they change; a PC's,
+        // game's or profile's settings and a search have none.
         if !layered && !self.settings_view.searching() && preset_section(self.settings_view.section) {
             self.presets_row(&mut column);
+            // A card of its own: the rows' group would otherwise join it.
+            column.add_space(space::L);
         }
         self.settings_rows(&mut column, view, commands);
         // Neither child moved the page along: the rows and the list are what it holds.
@@ -617,6 +623,18 @@ impl Launcher {
     }
 
     /// The open section's rows, or every row the search finds.
+    /// The open section's name over its presets and rows, or what a search found.
+    fn section_title(&self, ui: &mut Ui) {
+        if self.settings_view.searching() {
+            ui.label(RichText::new(trf("Results for “{}”", &[&self.settings_view.query.trim()])).font(semibold(text::SECTION)).color(PAPER));
+        } else {
+            // Under a layer's own title and notice, the section is one step down.
+            let size = if self.screen != Screen::Settings { text::SECTION } else { chrome::PAGE_TITLE };
+            ui.label(RichText::new(tr(self.settings_view.section)).font(semibold(size)).color(PAPER));
+        }
+        ui.add_space(space::M);
+    }
+
     fn settings_rows(&mut self, ui: &mut Ui, view: &View<'_>, commands: &mut Vec<Command>) {
         let display = self.display;
         let (screen_keyboard, wayland) = (self.screen_keyboard, self.wayland);
@@ -704,14 +722,6 @@ impl Launcher {
         let mut open_page: Option<Screen> = None;
         let open_hdr_cal;
         {
-            if searching {
-                ui.label(RichText::new(trf("Results for “{}”", &[&self.settings_view.query.trim()])).font(semibold(text::SECTION)).color(PAPER));
-            } else {
-                // Under a layer's own title and notice, the section is one step down.
-                let size = if layered { text::SECTION } else { chrome::PAGE_TITLE };
-                ui.label(RichText::new(tr(open)).font(semibold(size)).color(PAPER));
-            }
-            ui.add_space(space::M);
 
             // The GPU decoder's probe runs in the background, on the renderer's adapter and the HDR
             // plane format, and only when it matters: PyroWave is selected or the codec menu is

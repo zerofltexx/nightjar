@@ -672,6 +672,11 @@ pub(crate) fn flush_group_run(ctx: &egui::Context) {
 /// Tightened height for single-line settings and PC details rows (36 px inner + 2×6 px padding).
 pub(crate) const GROUP_ROW_H: f32 = 48.0;
 
+/// A settings row's inner margin, across and down. On an Apple TV every control is reached by
+/// focus, and its ring stands 6 out from the control (gap and ring): the row leaves it clear of the
+/// row's edges and the lines between rows, as a pointer's hover needs no room.
+const ROW_MARGIN: (i8, i8) = if cfg!(target_os = "tvos") { (28, 12) } else { (16, 6) };
+
 /// One row of a settings group, as wide as the column up to [`SETTINGS_W`]. A row placed right
 /// after another joins its group. `add` draws what the row holds, inside its margins.
 pub(crate) fn group_row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) -> Rect {
@@ -707,7 +712,7 @@ pub(crate) fn group_row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) -> Rect {
     let run = match earlier {
         Some(run) => {
             ui.add_space(-gap);
-            let line = Rect::from_min_max(Pos2::new(run.left + 18.0, run.bottom - 0.5), Pos2::new(run.right, run.bottom + 0.5));
+            let line = Rect::from_min_max(Pos2::new(run.left + f32::from(ROW_MARGIN.0) + 2.0, run.bottom - 0.5), Pos2::new(run.right, run.bottom + 0.5));
             painter.rect_filled(line, CornerRadius::ZERO, shade::TINT_SEPARATOR.get());
             run
         }
@@ -723,10 +728,10 @@ pub(crate) fn group_row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) -> Rect {
         },
     };
     let rect = Frame::new()
-        .inner_margin(Margin::symmetric(16, 6))
+        .inner_margin(Margin::symmetric(ROW_MARGIN.0, ROW_MARGIN.1))
         .show(ui, |ui| {
             // The frame's margin comes on top of the width set inside it.
-            ui.set_width(width - 2.0 * 16.0);
+            ui.set_width(width - 2.0 * f32::from(ROW_MARGIN.0));
             ui.set_min_height(36.0);
             add(ui);
         })
