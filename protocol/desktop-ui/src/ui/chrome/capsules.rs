@@ -519,12 +519,18 @@ impl Launcher {
         // A hint is a key and its word: no word for a press this device has no key for (More on
         // an Apple TV's remote, a long press of select).
         let more = source.more(swap);
-        egui::Area::new(Id::unique("button-hints"))
+        // On an Apple TV's Home the hints stand beside the hero's buttons, plain on the art, as
+        // the design's TV Home has them; elsewhere a chip in the corner.
+        let inline = if cfg!(target_os = "tvos") { super::super::hero_stage::buttons_row(ctx) } else { None };
+        let area = egui::Area::new(Id::unique("button-hints"))
             .order(egui::Order::Foreground)
-            .anchor(egui::Align2::RIGHT_BOTTOM, vec2(-right, -bottom))
             .interactable(false)
-            .fade_in(false)
-            .show(ctx, |ui| {
+            .fade_in(false);
+        let area = match inline {
+            Some(row) => area.pivot(egui::Align2::LEFT_CENTER).fixed_pos(pos2(row.right() + 24.0, row.center().y)),
+            None => area.anchor(egui::Align2::RIGHT_BOTTOM, vec2(-right, -bottom)),
+        };
+        area.show(ctx, |ui| {
                 let place = ui.painter().add(egui::Shape::Noop);
                 let shown = Frame::new().inner_margin(Margin { left: 6, right: 16, top: 5, bottom: 5 }).show(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -538,6 +544,9 @@ impl Launcher {
                         }
                     });
                 });
+                if inline.is_some() {
+                    return;
+                }
                 let rect = shown.response.rect;
                 let mut shapes = Vec::new();
                 glass::without_backdrop(&mut shapes, ctx, rect, rect.height() / 2.0, glass::Material::Chip);
