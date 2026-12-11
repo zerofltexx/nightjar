@@ -26,9 +26,10 @@ pub(super) const SECTION_COUNT: usize = 10;
 /// game's or profile's settings list every section they have: they are the detail already.
 pub(super) const RAIL_MAIN: [&str; 5] = [en("Recommended"), en("Controller"), en("Mouse & keyboard"), en("Audio"), en("App")];
 
-/// Whether this section's entry sits behind "More settings" on the main settings.
+/// Whether this section's entry sits behind "More settings" on the main settings. An Apple TV
+/// lists every section: a fold is one more stop for the remote, and its few sections fit.
 pub(super) fn rail_folded(section: &str) -> bool {
-    !RAIL_MAIN.contains(&section)
+    !cfg!(target_os = "tvos") && !RAIL_MAIN.contains(&section)
 }
 
 /// Shared default [`Settings`] instance so per-frame settings rendering and diff checks never
@@ -378,11 +379,11 @@ impl Launcher {
             ui.horizontal_wrapped(|ui| {
                 // The list's order on a wide window: the simple sections, More settings, then
                 // Profiles (a page of its own, not a section) and the sections of detail.
-                let open = layered || self.settings_view.rail_open();
+                let open = layered || self.settings_view.rail_open() || cfg!(target_os = "tvos");
                 let mut toggled = false;
                 for folded in [false, true] {
                     if folded && !layered {
-                        if !self.settings_view.searching() {
+                        if !self.settings_view.searching() && !cfg!(target_os = "tvos") {
                             let more = section_chip(ui, en("More settings"), false);
                             more.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, open, tr("More settings")));
                             self.focus_item(&more, "rail-more", false);

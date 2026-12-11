@@ -191,6 +191,13 @@ impl Launcher {
                 self.settings_view.open(name);
             }
         }
+        // Nothing folds on an Apple TV (`rail_folded`): Profiles closes the list.
+        if !fold_drawn && !searching {
+            let item = section_item(ui, en("Profiles"), false, Badge::None, egui::Role::Link);
+            name_for_readers(ui, &item, en("Profiles"), en("Different settings for different networks."));
+            self.focus_item(&item, "profiles-link", false);
+            profiles = item.clicked();
+        }
         if toggled {
             self.toggle_more_settings(commands);
         }
