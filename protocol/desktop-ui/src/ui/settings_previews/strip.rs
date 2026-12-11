@@ -88,7 +88,10 @@ pub(in crate::ui) fn recommended_strip(
     ];
 
     let avail = ui.available_width().clamp(180.0, crate::ui::SETTINGS_W);
-    let cols = if avail >= 600.0 {
+    // Three across from 600 dp; an Apple TV's column beside the section list is about 620, where a
+    // card's caption ("Auto (recommended)") would be cut, so it takes three from 760.
+    let three_from = if cfg!(target_os = "tvos") { 760.0 } else { 600.0 };
+    let cols = if avail >= three_from {
         3
     } else if avail >= 390.0 {
         2

@@ -33,7 +33,11 @@ fn follow_focus_inset(ui: &mut egui::Ui, last: &mut Option<egui::Id>, top_inset:
     if let Some(response) = focused.and_then(|id| ui.ctx().read_response(id))
         && holds(ui, &response)
     {
-        ui.scroll_to_rect(response.rect.with_min_y(response.rect.top() - top_inset), None);
+        // Clear of the screen's bottom safe area too (a TV's overscan, a phone's home indicator),
+        // and a little more, so the focus ring is not cut at the edge.
+        let below = crate::ui::safe_area::safe_area(ui.ctx()).bottom;
+        let below = if below > 0.0 { below + 16.0 } else { 0.0 };
+        ui.scroll_to_rect(response.rect.with_min_y(response.rect.top() - top_inset).with_max_y(response.rect.bottom() + below), None);
     }
 }
 

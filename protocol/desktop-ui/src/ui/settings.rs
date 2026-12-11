@@ -120,7 +120,9 @@ pub(super) const MOBILE_BITRATES_KBPS: [u32; 8] = [0, 3_000, 5_000, 10_000, 15_0
 const SIDE_LIST_FROM: f32 = 940.0;
 /// The section list's width; narrower on an Apple TV, whose 960 dp canvas keeps it beside the rows.
 const SIDE_LIST_W: f32 = if cfg!(target_os = "tvos") { 208.0 } else { 236.0 };
-const SIDE_INSET: f32 = 6.0;
+/// The section list's inner margin: on an Apple TV room for the focus ring (6 out from an item)
+/// inside the list's edge.
+const SIDE_INSET: f32 = if cfg!(target_os = "tvos") { 12.0 } else { 6.0 };
 const SIDE_ITEM_H: f32 = 44.0;
 /// The width a row's control column takes, as on the other settings pages.
 const CONTROL_W: f32 = 240.0;
