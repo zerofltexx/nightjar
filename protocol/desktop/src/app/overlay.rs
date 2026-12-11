@@ -231,6 +231,8 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
     gui.set_over_video(true);
     // A stream started from the command line never drew the launcher, which loads these too.
     ensure_overlay_fonts(&gui.ctx, strings::current(), &s.facts.app_name, &s.facts.host_name);
+    // The Control Center's rows name their keys only with a keyboard in hand, as the launcher's.
+    nightjar_desktop_ui::menu_style::set_keys_named(&gui.ctx, overlay.input.names_keys());
     gui.follow_overlay_zoom(window, s.menu_visible, overlay.ui_zoom, overlay.control_center_scale);
     s.mobile.ui_zoom_factor = gui.ctx.zoom_factor().max(0.1);
     ui::safe_area::set_mobile_context(

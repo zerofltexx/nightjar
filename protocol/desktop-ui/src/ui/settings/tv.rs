@@ -139,6 +139,8 @@ const APPLE_TV_HIDDEN: &[&str] = &[
     "floating_stream_button",
     "input_only_any_host",
     "cursor_shapes",
+    // No battery, and the time is the TV's own.
+    "compact_overlay_device_info",
     "logs",
     "report_problem",
     // Rows without a setting of their own, named by their action.

@@ -610,7 +610,8 @@ pub struct Streaming {
 impl Streaming {
     /// Whether the compact overlay appends device battery percentage and local clock time.
     pub fn compact_overlay_device_info(&self) -> bool {
-        self.settings.compact_overlay_device_info
+        // An Apple TV has no battery and shows the time itself: the row is hidden there too.
+        !cfg!(target_os = "tvos") && self.settings.compact_overlay_device_info
     }
 
     /// Whether the pictures are on a display plane now, so the overlay draws into its own plane.
