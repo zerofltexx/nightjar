@@ -72,12 +72,10 @@ impl InputSource {
             Some(Glyph::Escape) => key(Key::Escape),
             Some(Glyph::Key("F")) => key(Key::F),
             Some(Glyph::Key(other)) => vec![Piece::Key(crate::strings::tr(other).to_owned())],
-            // An Apple TV's remote names its select press and its Back button. Holding select opens
-            // nothing here, so More goes unsaid.
-            Some(glyph @ (Glyph::RemoteOk | Glyph::RemoteBack)) => {
+            // An Apple TV's remote: OK, Hold OK (More, as the design's remote has no Y) and Back.
+            Some(glyph @ (Glyph::RemoteOk | Glyph::RemoteHoldOk | Glyph::RemoteBack)) => {
                 vec![Piece::Key(crate::strings::tr(glyph.en()).to_owned())]
             }
-            Some(Glyph::RemoteHoldOk) => Vec::new(),
         }
     }
 }

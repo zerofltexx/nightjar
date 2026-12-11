@@ -508,9 +508,20 @@ impl Launcher {
         }
         let Some(go) = hint_said(ctx) else { return };
         let swap = self.settings.swap_face_buttons;
+        // Clear of the screen's safe area (a TV's overscan) as the pages are: 20 in from a
+        // window's corner, the TV margin past an Apple TV's.
+        let safe = safe_area::safe_area(ctx);
+        let (right, bottom) = if cfg!(target_os = "tvos") {
+            (super::side_clear(safe.right), safe.bottom.max(20.0) + 12.0)
+        } else {
+            (safe.right + 20.0, safe.bottom + 20.0)
+        };
+        // A hint is a key and its word: no word for a press this device has no key for (More on
+        // an Apple TV's remote, a long press of select).
+        let more = source.more(swap);
         egui::Area::new(Id::unique("button-hints"))
             .order(egui::Order::Foreground)
-            .anchor(egui::Align2::RIGHT_BOTTOM, vec2(-20.0, -20.0))
+            .anchor(egui::Align2::RIGHT_BOTTOM, vec2(-right, -bottom))
             .interactable(false)
             .fade_in(false)
             .show(ctx, |ui| {
@@ -520,9 +531,11 @@ impl Launcher {
                         ui.spacing_mut().item_spacing.x = 8.0;
                         crate::glyphs::show(ui, &source.go(swap));
                         ui.label(RichText::new(tr(go)).font(semibold(text::LABEL)).color(ON_SURFACE));
-                        ui.add_space(8.0);
-                        crate::glyphs::show(ui, &source.more(swap));
-                        ui.label(RichText::new(tr("Options")).font(semibold(text::LABEL)).color(ON_SURFACE));
+                        if !more.is_empty() {
+                            ui.add_space(8.0);
+                            crate::glyphs::show(ui, &more);
+                            ui.label(RichText::new(tr("Options")).font(semibold(text::LABEL)).color(ON_SURFACE));
+                        }
                     });
                 });
                 let rect = shown.response.rect;
