@@ -526,6 +526,23 @@ impl Launcher {
             .order(egui::Order::Foreground)
             .interactable(false)
             .fade_in(false);
+        // The corner chip stands over the page: on a TV it gives way where it would cover a
+        // control (a row's switch at the foot of a game's page), as it was last drawn.
+        let size_id = Id::unique("button-hints-size");
+        if inline.is_none() && cfg!(target_os = "tvos") {
+            let screen = ctx.content_rect();
+            let size = ctx.data(|d| d.get_temp::<Vec2>(size_id)).unwrap_or(Vec2::ZERO);
+            let chip = Rect::from_min_size(pos2(screen.right() - right - size.x, screen.bottom() - bottom - size.y), size);
+            let covers = ctx.viewport(|v| {
+                v.prev_pass.widgets.layers().any(|(layer, widgets)| {
+                    layer.order <= egui::Order::Middle
+                        && widgets.iter().any(|w| w.sense.is_focusable() && w.visible && w.rect.intersects(chip))
+                })
+            });
+            if size.x > 0.0 && covers {
+                return;
+            }
+        }
         let area = match inline {
             Some(row) => area.pivot(egui::Align2::LEFT_CENTER).fixed_pos(pos2(row.right() + 24.0, row.center().y)),
             None => area.anchor(egui::Align2::RIGHT_BOTTOM, vec2(-right, -bottom)),
@@ -548,6 +565,7 @@ impl Launcher {
                     return;
                 }
                 let rect = shown.response.rect;
+                ui.ctx().data_mut(|d| d.insert_temp(size_id, rect.size()));
                 let mut shapes = Vec::new();
                 glass::without_backdrop(&mut shapes, ctx, rect, rect.height() / 2.0, glass::Material::Chip);
                 // The shadow falls past the area's clip.

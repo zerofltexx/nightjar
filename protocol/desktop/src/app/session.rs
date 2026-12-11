@@ -280,13 +280,11 @@ impl App {
         } else {
             None
         };
-        // Under gamescope the controller is the input; elsewhere the controller's combo is named
-        // when a controller or an Apple TV's remote was the last thing pressed and a controller is
-        // there to press it (the remote has none of its own).
+        // Under gamescope the controller is the input; on an Apple TV the controller's combo is
+        // named when a controller was the last thing pressed, and the remote's Play/Pause
+        // (`stream::input`) when the remote was.
         let source = self.launcher.input_source;
-        let pad_in_hand = matches!(source, input_source::InputSource::Pad(_))
-            || (source == input_source::InputSource::Remote && !self.pads.pads.is_empty());
-        let pad = (handheld::gamescope() || (cfg!(target_os = "tvos") && pad_in_hand))
+        let pad = (handheld::gamescope() || (cfg!(target_os = "tvos") && matches!(source, input_source::InputSource::Pad(_))))
             .then(|| {
                 let style =
                     crate::glyphs::Style::of_brands(self.pads.pads.iter().map(gamepad::Pad::brand));
@@ -294,7 +292,11 @@ impl App {
                     style.quit_combo(combo)
                 })
             })
-            .flatten();
+            .flatten()
+            .or_else(|| {
+                (cfg!(target_os = "tvos") && source == input_source::InputSource::Remote)
+                    .then(|| tr("Play/Pause on the remote opens the Control Center").to_owned())
+            });
         let toast = start_toast(
             warning,
             (!notices.is_empty()).then_some(notices.as_str()),

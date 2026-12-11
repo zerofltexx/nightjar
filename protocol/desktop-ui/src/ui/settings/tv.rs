@@ -147,6 +147,8 @@ const APPLE_TV_HIDDEN: &[&str] = &[
     "steamgriddb_key",
     "igdb_client_id",
     "igdb_client_secret",
+    // Needs the network adapter set to 9000-byte frames, which tvOS does not let an app do.
+    "jumbo_frames",
 ];
 
 /// The sections an Apple TV is left with nothing in.

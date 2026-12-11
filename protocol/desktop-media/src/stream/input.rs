@@ -797,6 +797,15 @@ impl Streaming {
         {
             return;
         }
+        // An Apple TV's remote has no chord to press and no controller in hand to open the Control
+        // Center with: its Play/Pause does (SDL gives it as Pause, of SDL's global keyboard; a paired
+        // keyboard's Pause still goes to the PC). Without it a remote alone could not leave a stream.
+        if cfg!(target_os = "tvos") && k.scancode == SDL_SCANCODE_PAUSE && k.which == SDL_KeyboardID(0) {
+            if k.down {
+                self.toggle_menu(window, pads);
+            }
+            return;
+        }
         // Nightjar's own chords (shortcuts.rs, the list the help shows); every other key goes to the PC.
         if k.down {
             use crate::shortcuts::{Action, Scope};

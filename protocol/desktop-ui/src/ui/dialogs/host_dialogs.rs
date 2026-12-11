@@ -28,7 +28,8 @@ impl Launcher {
                         .map(|o| MenuRow {
                             icon: o.icon(),
                             label: o.label(),
-                            hint: (*o == enter).then_some(en("Enter")),
+                            // The key that does it from the card, where a keyboard is in hand.
+                            hint: (*o == enter && self.input_source.names_keys()).then_some(en("Enter")),
                             destructive: o.destructive(),
                             blocked: match o {
                                 HostOption::Sleep => host.sleep_option().and_then(Result::err),

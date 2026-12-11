@@ -434,6 +434,37 @@ impl Launcher {
             commands.push(Command::SaveSettings);
         }
         self.sync_look(&ctx, view.hosts);
+        // What had focus before this frame: a TV's arrows go from it (`gui::tv_focus`).
+        let focus_before = ctx.memory(|m| m.focused());
+        // egui drops focus on Escape, and an Apple TV's Menu is Escape: closing a list or menu with
+        // it left the remote nothing to move from. The first arrow or select after that puts focus
+        // back where it was, and only that (a controller's first press does the same,
+        // `controller_key`); with that item gone, on the page's or dialog's first.
+        if cfg!(target_os = "tvos") {
+            let last_id = Id::unique("tv-last-focus");
+            match focus_before {
+                Some(id) => {
+                    ctx.data_mut(|d| d.insert_temp(last_id, id));
+                }
+                None => {
+                    let pressed = ctx.input(|i| {
+                        i.events.iter().any(|e| matches!(e, egui::Event::Key { key: Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight | Key::Enter, pressed: true, .. }))
+                    });
+                    if pressed && !egui::Popup::is_any_open(&ctx) {
+                        let last = ctx.data(|d| d.get_temp::<Id>(last_id)).filter(|id| ctx.read_response(*id).is_some());
+                        match last {
+                            Some(id) => ctx.memory_mut(|m| {
+                                m.request_focus(id);
+                                m.move_focus(egui::FocusDirection::None);
+                            }),
+                            None if matches!(self.dialog, Dialog::None) => self.focus_screen = true,
+                            None => self.focus_dialog = true,
+                        }
+                        ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter));
+                    }
+                }
+            }
+        }
         if self.screen == Screen::HdrCalibration {
             self.hdr_calibration_overlay(&ctx, &mut commands);
             self.draw_toast(&ctx);
@@ -675,6 +706,11 @@ impl Launcher {
                 }
                 commands.push(Command::OpenFiles(host));
             }
+        // An Apple TV moves focus by row and column, past what egui's cone reaches. Menus,
+        // dialogs, the numpad and open lists keep their own keys.
+        if cfg!(target_os = "tvos") && !self.panel_is_up(&view) && !egui::Popup::is_any_open(&ctx) && self.library_popover.is_none() && !numpad::is_open(&ctx) {
+            crate::gui::tv_focus(&ctx, focus_before);
+        }
         self.draw_toast(&ctx);
         commands
     }
