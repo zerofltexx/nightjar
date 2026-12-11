@@ -866,6 +866,7 @@ int32_t nj_ios_thermal_state(void) {
     }
 }
 
+#if !TARGET_OS_TV
 static _Atomic uint32_t g_keyboard_height_bits = 0;
 
 static void nj_ios_store_float(_Atomic uint32_t *slot, float v) {
@@ -912,6 +913,16 @@ float nj_ios_keyboard_height(void) {
     nj_ios_install_keyboard_observer();
     return nj_ios_load_float(&g_keyboard_height_bits);
 }
+
+#else
+// tvOS shows its keyboard full screen: nothing is covered, so there is no inset.
+void nj_ios_install_keyboard_observer(void) {
+}
+
+float nj_ios_keyboard_height(void) {
+    return 0.0f;
+}
+#endif // !TARGET_OS_TV
 
 #if !TARGET_OS_TV
 bool nj_ios_share_file(void *ui_window, const char *path) {
