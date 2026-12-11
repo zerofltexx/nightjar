@@ -543,10 +543,10 @@ impl Launcher {
         self.ambient.prepare(&ctx, want);
         let under = ui.painter().clone();
         let backdrop_slot = under.add(egui::Shape::Noop);
-        let margin = chrome::page_margin(full.width());
+        let (left, right) = chrome::page_margins(&ctx, full.width());
         let content = Rect::from_min_max(
-            Pos2::new(full.left() + margin, full.top() + chrome::page_top(&ctx)),
-            Pos2::new(full.right() - margin, full.bottom() - 16.0),
+            Pos2::new(full.left() + left, full.top() + chrome::page_top(&ctx)),
+            Pos2::new(full.right() - right, full.bottom() - 16.0),
         );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(content).layout(Layout::top_down(Align::Min)));
         let ui = &mut child;

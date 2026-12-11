@@ -501,7 +501,7 @@ pub(super) fn page_scroll(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debu
 /// [`page_scroll`] for a page whose head starts `top` down, with no chrome to clear.
 pub(crate) fn page_scroll_from(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug + Copy, to_top: ToTop, top: f32, add: impl FnOnce(&mut Ui)) -> f32 {
     let full = ui.ctx().content_rect();
-    let margin = chrome::page_margin(full.width());
+    let (left, right) = chrome::page_margins(ui.ctx(), full.width());
     ui.scope_builder(egui::UiBuilder::new().max_rect(full), |ui| {
         let mut area = egui::ScrollArea::vertical().id_salt(id).auto_shrink(false);
         if to_top == ToTop::Now {
@@ -513,7 +513,7 @@ pub(crate) fn page_scroll_from(ui: &mut Ui, id: impl std::hash::Hash + std::fmt:
             if to_top == ToTop::Glide {
                 ui.scroll_to_rect(Rect::from_min_size(page.min, Vec2::splat(1.0)), Some(Align::TOP));
             }
-            let inside = Rect::from_min_max(Pos2::new(page.left() + margin, page.top()), Pos2::new(page.right() - margin, page.bottom()));
+            let inside = Rect::from_min_max(Pos2::new(page.left() + left, page.top()), Pos2::new(page.right() - right, page.bottom()));
             ui.scope_builder(egui::UiBuilder::new().max_rect(inside), |ui| {
                 ui.add_space(top);
                 add(ui);

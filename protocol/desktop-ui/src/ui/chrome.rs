@@ -66,6 +66,14 @@ pub(super) fn page_margin(width: f32) -> f32 {
     ((width - CONTENT_MAX) / 2.0).max((width * 0.0375).clamp(24.0, 48.0))
 }
 
+/// A page's left and right margins: [`page_margin`], or clear of the screen's safe area where
+/// that is wider (a TV's overscan, an iPhone's notch held sideways), as the top bar's capsules are.
+pub(super) fn page_margins(ctx: &egui::Context, width: f32) -> (f32, f32) {
+    let margin = page_margin(width);
+    let safe = safe_area::safe_area(ctx);
+    (margin.max(safe.left + 12.0), margin.max(safe.right + 12.0))
+}
+
 /// Where the brand sits in a window with `safe` insets: aligned to the top bar's `left_edge`.
 fn brand_rect_with_safe(screen: Rect, safe: safe_area::SafeAreaInsets) -> Rect {
     let margin = page_margin(screen.width());
