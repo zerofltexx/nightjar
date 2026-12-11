@@ -668,6 +668,11 @@ pub(crate) fn init_sdl() -> Result<(), String> {
     // joystick it would also reach the PC as a second controller, a DualSense nobody holds.
     #[cfg(target_os = "tvos")]
     sdl::set_hint(SDL_HINT_TV_REMOTE_AS_JOYSTICK, c"0");
+    // That hint only knows a remote whose category starts "Siri Remote", and tvOS names some
+    // otherwise. SDL gives every micro gamepad (a remote: touch surface and three buttons, no
+    // sticks) Apple's id 0x05ac/0x0003, and no real controller has it.
+    #[cfg(target_os = "tvos")]
+    sdl::set_hint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES, c"0x05ac/0x0003");
     // Keep Alt+Tab and the Windows key for the host while the keyboard is grabbed.
     sdl::set_hint(SDL_HINT_ALLOW_ALT_TAB_WHILE_GRABBED, c"0");
     sdl::set_hint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, c"0");
