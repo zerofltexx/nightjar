@@ -212,11 +212,11 @@ pub fn config_dir() -> std::io::Result<PathBuf> {
             #[cfg(any(target_os = "ios", target_os = "tvos"))]
             {
                 // iOS app sandbox stores persistent app data under $HOME/Library/Application Support.
+                // tvOS refuses to create it (EPERM): an Apple TV app may only write to Caches, which
+                // the system can empty when storage runs low (pairings then have to be redone).
+                let library = if cfg!(target_os = "tvos") { "Caches" } else { "Application Support" };
                 if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
-                    return Ok(PathBuf::from(home)
-                        .join("Library")
-                        .join("Application Support")
-                        .join("Nightjar"));
+                    return Ok(PathBuf::from(home).join("Library").join(library).join("Nightjar"));
                 }
             }
             directories::ProjectDirs::from("", "", "Nightjar")

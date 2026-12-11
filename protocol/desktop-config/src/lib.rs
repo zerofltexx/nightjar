@@ -25,13 +25,15 @@ pub mod wol_types;
 use std::path::Path;
 use std::path::PathBuf;
 
-/// The platform Downloads folder (or `$HOME/Documents` on iOS, exposed via the Files app).
+/// The platform Downloads folder (or `$HOME/Documents` on iOS, exposed via the Files app; tvOS has
+/// no Documents, only `Library/Caches`).
 pub fn downloads_dir() -> Option<PathBuf> {
     #[cfg(any(target_os = "ios", target_os = "tvos"))]
     {
+        let dir = if cfg!(target_os = "tvos") { "Library/Caches" } else { "Documents" };
         return std::env::var_os("HOME")
             .filter(|v| !v.is_empty())
-            .map(|dir| PathBuf::from(dir).join("Documents"));
+            .map(|home| PathBuf::from(home).join(dir));
     }
     #[cfg(not(any(target_os = "ios", target_os = "tvos")))]
     directories::UserDirs::new()
