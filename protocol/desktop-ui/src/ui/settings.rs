@@ -451,6 +451,9 @@ impl Launcher {
                     ui.memory_mut(|m| m.request_focus(entry));
                 }
             self.left_to_sections(ui, rows_rect, &entries);
+            if wide {
+                self.right_to_rows(ui, &entries);
+            }
             if !wide {
                 self.chips_to_rows(ui, rows_rect, &chips, &entries);
             }
@@ -589,6 +592,25 @@ impl Launcher {
         }
     }
 
+    /// Right from an entry in the section list goes to the open section's first row, as Left from
+    /// the rows comes back to its entry: the rows are what the list opens, and the nearest control
+    /// to the right of an entry low in the list is some row's halfway down (Streaming's opacity).
+    fn right_to_rows(&mut self, ui: &Ui, entries: &[(&'static str, Id)]) {
+        if egui::Popup::is_any_open(ui.ctx()) {
+            return;
+        }
+        let Some(id) = ui.memory(|m| m.focused()) else { return };
+        if !entries.iter().any(|&(_, entry)| entry == id) {
+            return;
+        }
+        if ui.ctx().input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::ArrowRight)) {
+            // egui's own move is cancelled; the first row takes focus next frame.
+            ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+            self.settings_view.focus_rows = true;
+            ui.ctx().request_repaint();
+        }
+    }
+
     /// Left from a control in the rows goes to the open section's entry in the list (its chip
     /// on a narrow window), never to whatever egui's nearest-widget search finds above, such as
     /// the header, another chip or another row's Reset. egui moves the focus at the end of the
@@ -624,7 +646,6 @@ impl Launcher {
         }
     }
 
-    /// The open section's rows, or every row the search finds.
     /// The open section's name over its presets and rows, or what a search found.
     fn section_title(&self, ui: &mut Ui) {
         if self.settings_view.searching() {
@@ -637,6 +658,7 @@ impl Launcher {
         ui.add_space(space::M);
     }
 
+    /// The open section's rows, or every row the search finds.
     fn settings_rows(&mut self, ui: &mut Ui, view: &View<'_>, commands: &mut Vec<Command>) {
         let display = self.display;
         let (screen_keyboard, wayland) = (self.screen_keyboard, self.wayland);

@@ -436,22 +436,28 @@ impl Launcher {
         self.sync_look(&ctx, view.hosts);
         // What had focus before this frame: a TV's arrows go from it (`gui::tv_focus`).
         let focus_before = ctx.memory(|m| m.focused());
-        // egui drops focus on Escape, and an Apple TV's Menu is Escape: closing a list or menu with
-        // it left the remote nothing to move from. The first arrow or select after that puts focus
-        // back where it was, and only that (a controller's first press does the same,
-        // `controller_key`); with that item gone, on the page's or dialog's first.
+        // A TV never leaves nothing focused, or the remote has nothing to move from: egui drops
+        // focus on Escape (an Apple TV's Menu) and with a list's option when the list closes. Focus
+        // goes back at once to the page's item it was last on (what opened the list or menu); with
+        // that gone, a press puts it on the page's or dialog's first item, and does only that (a
+        // controller's first press does the same, `controller_key`).
         if cfg!(target_os = "tvos") {
             let last_id = Id::unique("tv-last-focus");
             match focus_before {
-                Some(id) => {
+                // A page's or the chrome's item, not a list's option or a menu's row: those are
+                // gone once it closes, and focus goes back to what opened it.
+                Some(id) if ctx.read_response(id).is_some_and(|r| r.layer_id.order <= egui::Order::Middle) => {
                     ctx.data_mut(|d| d.insert_temp(last_id, id));
                 }
+                Some(_) => {}
                 None => {
                     let pressed = ctx.input(|i| {
                         i.events.iter().any(|e| matches!(e, egui::Event::Key { key: Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight | Key::Enter, pressed: true, .. }))
                     });
-                    if pressed && !egui::Popup::is_any_open(&ctx) {
-                        let last = ctx.data(|d| d.get_temp::<Id>(last_id)).filter(|id| ctx.read_response(*id).is_some());
+                    let last = ctx.data(|d| d.get_temp::<Id>(last_id)).filter(|id| ctx.read_response(*id).is_some());
+                    if !egui::Popup::is_any_open(&ctx) && (pressed || last.is_some()) {
+                        // Back at once on what opened the list or menu that closed; a press
+                        // with that gone puts it on the page's or dialog's first item.
                         match last {
                             Some(id) => ctx.memory_mut(|m| {
                                 m.request_focus(id);
