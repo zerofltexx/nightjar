@@ -1,15 +1,20 @@
-// Native iOS / iPadOS platform bridge for Nightjar:
+// Native iOS / iPadOS and tvOS platform bridge for Nightjar:
 // display/ProMotion/EDR/safe-area, orientation, AVAudioSession, CoreHaptics, CoreMotion,
 // NWPathMonitor, UIPasteboard (changeCount + PNG), battery/thermal, keyboard inset,
 // Apple Pencil interaction, UIActivityViewController share sheet, and QR scanner.
-// Compiled with `-fobjc-arc -Wall -Werror -miphoneos-version-min=16.0` (or simulator equivalent).
+// Compiled with `-fobjc-arc -Wall -Werror -miphoneos-version-min=16.0` (or the simulator's, or
+// tvOS's `-mtvos-version-min`). What tvOS doesn't have (device motion, screen brightness,
+// rotation, the microphone, the pasteboard, battery, share sheet, Pencil) answers "unavailable"
+// there, so the Rust side calls the same functions on both.
 
 #import <TargetConditionals.h>
 #if TARGET_OS_IPHONE
 
 #import <AVFoundation/AVFoundation.h>
 #import <CoreHaptics/CoreHaptics.h>
+#if !TARGET_OS_TV
 #import <CoreMotion/CoreMotion.h>
+#endif
 #import <Foundation/Foundation.h>
 #import <Network/Network.h>
 #import <UIKit/UIKit.h>
@@ -147,6 +152,7 @@ bool nj_ios_reduces_motion(void) {
     }
 }
 
+#if !TARGET_OS_TV
 static bool g_brightness_boosted = false;
 static CGFloat g_saved_brightness = -1.0;
 
@@ -213,6 +219,18 @@ void nj_ios_request_orientation(void *ui_window, int32_t mode) {
     }
 }
 
+#else
+void nj_ios_set_hdr_brightness(void *ui_window, bool boost) {
+    (void)ui_window;
+    (void)boost;
+}
+
+void nj_ios_request_orientation(void *ui_window, int32_t mode) {
+    (void)ui_window;
+    (void)mode;
+}
+#endif // !TARGET_OS_TV
+
 // ---------------------------------------------------------------------------
 // AVAudioSession, Mic Permission, Interruption & Route Change Tracking
 // ---------------------------------------------------------------------------
@@ -259,6 +277,14 @@ bool nj_ios_audio_configure(bool with_mic, bool allow_bluetooth) {
         nj_ios_install_audio_observers();
         AVAudioSession *session = [AVAudioSession sharedInstance];
         NSError *err = nil;
+#if TARGET_OS_TV
+        // An Apple TV has no microphone to forward: playback only.
+        (void)with_mic;
+        (void)allow_bluetooth;
+        AVAudioSessionCategory category = AVAudioSessionCategoryPlayback;
+        AVAudioSessionMode mode = AVAudioSessionModeDefault;
+        AVAudioSessionCategoryOptions opts = 0;
+#else
         AVAudioSessionCategory category = with_mic
             ? AVAudioSessionCategoryPlayAndRecord
             : AVAudioSessionCategoryPlayback;
@@ -276,6 +302,7 @@ bool nj_ios_audio_configure(bool with_mic, bool allow_bluetooth) {
 #pragma clang diagnostic pop
             }
         }
+#endif
         if (![session setCategory:category mode:mode options:opts error:&err]) {
             NSLog(@"Nightjar AVAudioSession setCategory failed: %@", err);
             return false;
@@ -311,6 +338,7 @@ bool nj_ios_audio_is_interrupted(void) {
     return atomic_load(&g_audio_interrupted);
 }
 
+#if !TARGET_OS_TV
 void nj_ios_request_mic_permission(void) {
     @autoreleasepool {
 #pragma clang diagnostic push
@@ -321,6 +349,11 @@ void nj_ios_request_mic_permission(void) {
 #pragma clang diagnostic pop
     }
 }
+
+#else
+void nj_ios_request_mic_permission(void) {
+}
+#endif // !TARGET_OS_TV
 
 // ---------------------------------------------------------------------------
 // CoreHaptics (Device Rumble + Audio-to-Haptics + On-Screen Control Taps)
@@ -531,6 +564,7 @@ void nj_ios_haptics_stop(void) {
     }
 }
 
+#if !TARGET_OS_TV
 // style: 0=Light, 1=Medium, 2=Rigid
 void nj_ios_haptics_tap(int32_t style) {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -555,10 +589,17 @@ void nj_ios_haptics_tap(int32_t style) {
     });
 }
 
+#else
+void nj_ios_haptics_tap(int32_t style) {
+    (void)style;
+}
+#endif // !TARGET_OS_TV
+
 // ---------------------------------------------------------------------------
 // CoreMotion (Device Gyro / Accel Fallback for Telescopic Controllers)
 // ---------------------------------------------------------------------------
 
+#if !TARGET_OS_TV
 static CMMotionManager *g_motion = nil;
 
 void nj_ios_motion_set_enabled(bool enabled) {
@@ -600,6 +641,25 @@ bool nj_ios_motion_read(
         return true;
     }
 }
+
+#else
+void nj_ios_motion_set_enabled(bool enabled) {
+    (void)enabled;
+}
+
+bool nj_ios_motion_read(
+    float *gx, float *gy, float *gz,
+    float *ax, float *ay, float *az
+) {
+    (void)gx;
+    (void)gy;
+    (void)gz;
+    (void)ax;
+    (void)ay;
+    (void)az;
+    return false;
+}
+#endif // !TARGET_OS_TV
 
 // ---------------------------------------------------------------------------
 // NWPathMonitor (Live Wi-Fi / Cellular / Wired / Metered Network State)
@@ -651,6 +711,7 @@ bool nj_ios_network_read(NJIosNetworkInfo *out) {
 // UIPasteboard (changeCount guard against iOS 16+ paste banners + PNG support)
 // ---------------------------------------------------------------------------
 
+#if !TARGET_OS_TV
 int64_t nj_ios_pasteboard_change_count(void) {
     @autoreleasepool {
         return (int64_t)[UIPasteboard generalPasteboard].changeCount;
@@ -699,10 +760,31 @@ bool nj_ios_pasteboard_read_png(uint8_t **out_data, size_t *out_len) {
     }
 }
 
+#else
+int64_t nj_ios_pasteboard_change_count(void) {
+    return 0;
+}
+
+bool nj_ios_pasteboard_has_strings(void) {
+    return false;
+}
+
+bool nj_ios_pasteboard_has_image(void) {
+    return false;
+}
+
+bool nj_ios_pasteboard_read_png(uint8_t **out_data, size_t *out_len) {
+    if (out_data) *out_data = NULL;
+    if (out_len) *out_len = 0;
+    return false;
+}
+#endif // !TARGET_OS_TV
+
 void nj_ios_free_buffer(uint8_t *ptr) {
     free(ptr);
 }
 
+#if !TARGET_OS_TV
 bool nj_ios_pasteboard_write_png(const uint8_t *data, size_t len) {
     if (!data || len == 0) {
         return false;
@@ -737,10 +819,26 @@ bool nj_ios_pasteboard_write_text_and_png(const char *text, const uint8_t *png, 
     }
 }
 
+#else
+bool nj_ios_pasteboard_write_png(const uint8_t *data, size_t len) {
+    (void)data;
+    (void)len;
+    return false;
+}
+
+bool nj_ios_pasteboard_write_text_and_png(const char *text, const uint8_t *png, size_t png_len) {
+    (void)text;
+    (void)png;
+    (void)png_len;
+    return false;
+}
+#endif // !TARGET_OS_TV
+
 // ---------------------------------------------------------------------------
 // Battery, Thermal State, Keyboard Occlusion Height & Share Sheet
 // ---------------------------------------------------------------------------
 
+#if !TARGET_OS_TV
 int32_t nj_ios_battery_percent(void) {
     @autoreleasepool {
         UIDevice *dev = [UIDevice currentDevice];
@@ -755,6 +853,12 @@ int32_t nj_ios_battery_percent(void) {
         return pct > 100 ? 100 : pct;
     }
 }
+
+#else
+int32_t nj_ios_battery_percent(void) {
+    return -1;
+}
+#endif // !TARGET_OS_TV
 
 int32_t nj_ios_thermal_state(void) {
     @autoreleasepool {
@@ -809,6 +913,7 @@ float nj_ios_keyboard_height(void) {
     return nj_ios_load_float(&g_keyboard_height_bits);
 }
 
+#if !TARGET_OS_TV
 bool nj_ios_share_file(void *ui_window, const char *path) {
     (void)ui_window;
     if (!path || path[0] == '\0') {
@@ -895,6 +1000,22 @@ void nj_ios_install_pencil_interaction(void *ui_window) {
 uint32_t nj_ios_take_pencil_taps(void) {
     return atomic_exchange(&g_pencil_taps, 0);
 }
+
+#else
+bool nj_ios_share_file(void *ui_window, const char *path) {
+    (void)ui_window;
+    (void)path;
+    return false;
+}
+
+void nj_ios_install_pencil_interaction(void *ui_window) {
+    (void)ui_window;
+}
+
+uint32_t nj_ios_take_pencil_taps(void) {
+    return 0;
+}
+#endif // !TARGET_OS_TV
 
 // ---------------------------------------------------------------------------
 // Camera QR Code Scanner for rubylight://pair and rubylight://invite
