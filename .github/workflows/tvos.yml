@@ -1,0 +1,63 @@
+# Nightjar for Apple TV, built from our prod branch on GitHub's macOS runners.
+# Only prod runs this; upstream's own workflows run on main, which this fork never pushes.
+name: tvOS
+
+on:
+  push:
+    branches: [prod]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    name: Apple TV .ipa
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      TVOS_DEPLOYMENT_TARGET: '17.0'
+      CARGO_INCREMENTAL: '0'
+    defaults:
+      run:
+        working-directory: protocol
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install build tools, the tvOS SDK and nightly Rust
+        # aarch64-apple-tvos is a tier 3 Rust target: no prebuilt std, so package-ios.py builds it
+        # with -Zbuild-std on nightly.
+        run: |
+          brew install cmake meson ninja pkg-config
+          xcodebuild -downloadPlatform tvOS
+          xcrun --sdk appletvos --show-sdk-path
+          rustup toolchain install nightly --profile minimal --component rust-src --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: 'protocol -> target'
+          key: tvos-${{ hashFiles('protocol/Cargo.lock') }}
+          # Keep the cache from failing runs too: while the port is in progress most runs fail.
+          cache-on-failure: true
+      # Restore and save separately: the media libraries take most of a cold run, and a run that
+      # fails later (most of them while the port is in progress) still keeps them.
+      - id: media
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: protocol/target/ios-native/*/prefix
+          key: tvos-media-${{ runner.arch }}-${{ hashFiles('protocol/desktop-media/ios-deps.sh', 'protocol/desktop-media/ffmpeg-patches/macos/*.patch', 'protocol/vendor/sdl3-src/patches/*.patch') }}
+      - name: Build the unsigned .ipa
+        run: python3 desktop/package-ios.py --tvos --ipa
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always() && steps.media.outputs.cache-hit != 'true' && hashFiles('protocol/target/ios-native/*/prefix/.complete') != ''
+        with:
+          path: protocol/target/ios-native/*/prefix
+          key: ${{ steps.media.outputs.cache-primary-key }}
+      - name: Native library build log
+        if: failure()
+        run: tail -n 80 target/ios-deps-appletvos-arm64.log || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: nightjar-tvos-ipa
+          path: protocol/target/aarch64-apple-tvos/release/Nightjar-*-tvos-arm64.ipa
+          if-no-files-found: error
