@@ -10,4 +10,7 @@ pub const HAS_CLIPBOARD: bool = !cfg!(target_os = "tvos");
 /// A microphone to forward to the PC.
 pub const HAS_MICROPHONE: bool = !cfg!(target_os = "tvos");
 /// Driven from a keyboard often enough that its shortcuts are worth listing.
+/// Whether a web page can open here: an Apple TV has no browser, so its guides are the Help page
+/// and a PC's web UI is an address to open elsewhere.
+pub const HAS_BROWSER: bool = !cfg!(target_os = "tvos");
 pub const KEYBOARD_FIRST: bool = !cfg!(target_os = "tvos");

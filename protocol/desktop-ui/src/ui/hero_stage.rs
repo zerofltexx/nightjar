@@ -613,10 +613,16 @@ impl Launcher {
             }
             Second::None => {}
         }
-        // Where the button hints go on a TV: beside the hero's buttons (`buttons_row`).
-        let pass = ui.ctx().cumulative_pass_nr();
-        let row = Rect::from_min_max(play_rect.min, pos2(row_end, play_rect.bottom()));
-        ui.ctx().data_mut(|d| d.insert_temp(buttons_row_id(), (pass, row)));
+        // Where the button hints go on a TV while focus is on these buttons: beside them
+        // (`buttons_row`); with focus further down the page they stay with what has it.
+        let on_hero = ui.ctx().memory(|m| m.focused()).is_some_and(|id| {
+            ["hero-play", "hero-star", "hero-end", "hero-retry"].into_iter().any(|name| id == Id::unique(name))
+        });
+        if on_hero {
+            let pass = ui.ctx().cumulative_pass_nr();
+            let row = Rect::from_min_max(play_rect.min, pos2(row_end, play_rect.bottom()));
+            ui.ctx().data_mut(|d| d.insert_temp(buttons_row_id(), (pass, row)));
+        }
 
         Rect::from_min_max(
             pos2(left, (title_rect.top() - 4.0).max(at.stage.top())),

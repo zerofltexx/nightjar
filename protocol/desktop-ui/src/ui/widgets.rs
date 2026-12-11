@@ -518,7 +518,9 @@ pub(crate) fn page_scroll_from(ui: &mut Ui, id: impl std::hash::Hash + std::fmt:
                 ui.add_space(top);
                 add(ui);
                 flush_group_run(ui.ctx());
-                ui.add_space(space::XXL);
+                // Room past the last row for the screen's bottom safe area too (a TV's overscan, a
+                // home indicator), so the page scrolls its last focus clear of it.
+                ui.add_space(space::XXL + safe_area::safe_area(ui.ctx()).bottom);
             });
         });
         scroll_bottom_fade(ui, &list, crate::theme::shade::TINT_FADE.get());

@@ -248,6 +248,8 @@ impl Launcher {
             match &web_ui {
                 None => {}
                 // The last row of the PC's group.
+                // No browser here (an Apple TV): the address, to open on another device.
+                Some(Ok(url)) if !crate::device::HAS_BROWSER => value_row(ui, tr("The PC’s web UI"), url),
                 Some(Ok(url)) => {
                     // The address goes inside the card it belongs to, not loose under it.
                     let about = format!("{}

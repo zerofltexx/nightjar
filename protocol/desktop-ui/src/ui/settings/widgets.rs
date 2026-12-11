@@ -465,15 +465,16 @@ pub(super) fn settings_row(
             let full = label_h + GAP + hint_h + note_h;
             // Where a list choice's box lands under it: where the value comes from sits beside it.
             let to_state = (COMBO_HEIGHT + 18.0).max(full + GAP);
-            // The label's line, as tall as the control beside it, when the hint goes under both.
-            let top_h = label_h.max(COMBO_HEIGHT);
+            // The label's line, as tall as the control beside it, when the hint goes under both,
+            // and clear of the control's focus ring (gap and ring, 7 on a TV) and a little more.
+            let top_h = label_h.max(COMBO_HEIGHT) + if across { 10.0 } else { 0.0 };
             let height = if across { top_h + GAP + hint_h + note_h } else { state_g.as_ref().map_or(full, |g| to_state + g.size().y) };
             let (text_rect, text) = ui.allocate_exact_size(vec2(text_w, height), Sense::hover());
             if state.is_some() {
                 ui.with_layout(Layout::right_to_left(Align::Min), |ui| out = Some(control(ui)));
             } else if across {
                 let free = ui.available_rect_before_wrap();
-                let slot = Rect::from_min_max(Pos2::new(free.left(), text_rect.top()), Pos2::new(free.right(), text_rect.top() + top_h));
+                let slot = Rect::from_min_max(Pos2::new(free.left(), text_rect.top()), Pos2::new(free.right(), text_rect.top() + top_h - 10.0));
                 ui.scope_builder(UiBuilder::new().max_rect(slot).layout(Layout::right_to_left(Align::Center)), |ui| out = Some(control(ui)));
             } else {
                 // Centred on the row as it is with a one-line hint: a hint that wraps grows the row
@@ -506,7 +507,7 @@ pub(super) fn settings_row(
             let top = if state.is_some() {
                 content.top()
             } else if across {
-                content.top() + (top_h - label_h) / 2.0
+                content.top() + (top_h - 10.0 - label_h) / 2.0
             } else {
                 content.center().y - (label_h + note_h + t * (GAP + hint_h)) / 2.0
             };

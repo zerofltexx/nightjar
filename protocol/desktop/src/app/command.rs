@@ -738,6 +738,14 @@ Redacted logs, oldest line first; addresses, PC names, user folders, PINs and cr
                     self.launcher.message(title, body);
                 }
             }
+            // No browser to open a guide in (an Apple TV): Nightjar's own Help says the same.
+            Command::OpenGuide(_) if !nightjar_desktop_ui::device::HAS_BROWSER => {
+                let mut more = Vec::new();
+                self.launcher.open_help(&mut more);
+                for next in more {
+                    self.command(next);
+                }
+            }
             Command::OpenGuide(page) => {
                 if let Some((title, body)) = host_page::open_guide(page, sdl::open_url) {
                     self.launcher.message(title, body);

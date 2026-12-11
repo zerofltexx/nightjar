@@ -192,13 +192,15 @@ impl Launcher {
                         }
                     });
                 }
-                1 => {
+                1 if crate::device::HAS_BROWSER => {
                     let guide = link_button(ui, "Pairing guide");
                     self.focus_item(&guide, "help-pairing", false);
                     if guide.clicked() {
                         commands.push(Command::OpenGuide("pairing.md"));
                     }
                 }
+                // The pairing guide is a web page: nothing under step 2 where there is no browser.
+                1 => {}
                 _ => {
                     ui.label(RichText::new(tr(Action::StreamControls.label())).font(semibold(text::CAPTION)).color(ON_SURFACE_VARIANT));
                     ui.add_space(space::XS);
@@ -411,6 +413,15 @@ impl Launcher {
     }
 
     fn help_links(&mut self, ui: &mut Ui, commands: &mut Vec<Command>) {
+        // The guides and release notes are web pages: none on an Apple TV, which has no browser.
+        if crate::device::HAS_BROWSER {
+            self.web_links(ui, commands);
+            ui.add_space(space::M);
+        }
+        ui.label(RichText::new(trf("Nightjar {}", &[&crate::VERSION])).font(regular(text::CAPTION)).color(ON_SURFACE_VARIANT));
+    }
+
+    fn web_links(&mut self, ui: &mut Ui, commands: &mut Vec<Command>) {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(space::S, space::S);
             let links: [(&str, &'static str); 3] = [
@@ -431,8 +442,6 @@ impl Launcher {
                 commands.push(Command::OpenWebUi(RELEASES.into()));
             }
         });
-        ui.add_space(space::M);
-        ui.label(RichText::new(trf("Nightjar {}", &[&crate::VERSION])).font(regular(text::CAPTION)).color(ON_SURFACE_VARIANT));
     }
 
     /// One shortcut: what it does on the left, its keys or buttons on the right. The row takes
