@@ -2155,3 +2155,5 @@
 ["Windows or Linux keeps this combination.", "此组合由 Windows 或 Linux 保留。"]
 ["pmset could not put this Mac to sleep.", "pmset 无法让此 Mac 睡眠。"]
 ["Not seen on this network? Check both devices are on the same network, or add the PC by address.", "在此网络中看不到？请检查两台设备是否在同一网络上，或按地址添加电脑。"]
+["Choose an app", "选择应用"]
+["Play/Pause on the remote opens the Control Center", "按遥控器上的播放/暂停键打开控制中心"]
