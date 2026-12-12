@@ -51,6 +51,11 @@ impl StudioLayout {
         Self::SteamDeck,
     ];
 
+    /// The layouts the preview offers: no Steam Deck connects to an Apple TV.
+    pub fn offered() -> impl Iterator<Item = Self> {
+        Self::ALL.into_iter().filter(|layout| !(cfg!(target_os = "tvos") && *layout == Self::SteamDeck))
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Xbox => tr("Xbox"),
@@ -173,8 +178,7 @@ pub(in crate::ui) fn show(
             .size()
             .x
     };
-    let pills_w: f32 = StudioLayout::ALL
-        .into_iter()
+    let pills_w: f32 = StudioLayout::offered()
         .map(|l| {
             ui.painter()
                 .layout_no_wrap(l.label().to_owned(), semibold(text::CAPTION), *ON_SURFACE)
@@ -183,7 +187,7 @@ pub(in crate::ui) fn show(
                 + 16.0
         })
         .sum::<f32>()
-        + 6.0 * (StudioLayout::ALL.len().saturating_sub(1) as f32);
+        + 6.0 * (StudioLayout::offered().count().saturating_sub(1) as f32);
     let side_by_side = avail >= 560.0;
     let header_stacked = avail < 520.0 || title_w + scope_w + 12.0 + pills_w > inner_w;
     let header_h = if header_stacked { 58.0 } else { 32.0 };
@@ -265,8 +269,7 @@ fn paint_header(
     } else {
         inner.top() + 1.0
     };
-    let pills: Vec<_> = StudioLayout::ALL
-        .into_iter()
+    let pills: Vec<_> = StudioLayout::offered()
         .map(|layout| {
             let words = layout.label();
             let g =

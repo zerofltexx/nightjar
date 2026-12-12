@@ -188,7 +188,7 @@ pub struct VideoTexture {
     held: Option<media::Frame>,
     /// Retained `CVPixelBufferRef` and metadata from the direct Apple VideoToolbox decoder, kept
     /// alive while the Metal `SDL_Texture` samples its IOSurface.
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos"))]
     held_vt: Option<(
         super::macos_vt::native::RetainedPixelBuffer,
         super::macos_vt::VtFrameMeta,
@@ -312,7 +312,7 @@ impl Default for VideoTexture {
             importer: None,
             #[cfg(unix)]
             held: None,
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            #[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos"))]
             held_vt: None,
             #[cfg(unix)]
             dmabuf_declined: false,
@@ -888,7 +888,7 @@ pub(super) mod macos_video_check;
 #[cfg(test)]
 pub(crate) mod tests;
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos"))]
 impl VideoTexture {
     pub(super) fn metalfx_source(&self) -> Option<(*mut c_void, media::FrameInfo)> {
         if self.is_hdr() {

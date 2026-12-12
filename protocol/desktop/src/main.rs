@@ -249,11 +249,11 @@ struct App {
     /// A save failed this run and the player was told: the one notice a run gives for it.
     save_failed_told: bool,
     /// Events queued by iOS's `SDL_AppEvent` callback for the next `SDL_AppIterate` pass.
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "tvos"))]
     pending_ios_events: Vec<SDL_Event>,
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
 mod ios_main {
     use super::*;
     use std::cell::RefCell;
@@ -483,12 +483,12 @@ mod ios_main {
     }
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
 fn main() {
     ios_main::enter();
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "tvos")))]
 fn main() {
     // Nightjar as root, holding one USB device for the Nightjar that asked for the password:
     // nothing else of the app starts, and nothing of the user's is read or written.
@@ -666,7 +666,7 @@ fn main() {
     }
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "tvos")))]
 fn run(
     launch: Option<cli::Launch>,
     started: open_play::Started,
@@ -682,7 +682,7 @@ fn run(
     finish_app(*app)
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "tvos")))]
 fn init_app_or_restart(
     launch: Option<cli::Launch>,
     started: open_play::Started,
@@ -692,7 +692,7 @@ fn init_app_or_restart(
     init_app_inner(launch, started, link, cli_disable_ui_gamepad)
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
 fn init_app(
     launch: Option<cli::Launch>,
     started: open_play::Started,
@@ -804,6 +804,8 @@ fn init_app_inner(
     shortcuts::set_hotkeys(store.hotkeys());
     let mut launcher = Launcher::new(settings.clone(), profiles, store.shortcuts(), display);
     launcher.ios = cfg!(target_os = "ios");
+    // The Apple TV app draws the webOS app's TV interface: a remote or a controller, no touch.
+    launcher.tv = cfg!(target_os = "tvos");
     launcher.hdr_display = sdl::display_hdr_capable(window, renderer);
     launcher.profiles.screen = screen_of(window);
     launcher.hdr_calibration_store = store.hdr_calibrations();
@@ -1114,7 +1116,7 @@ fn init_app_inner(
         window_changed: true,
         hdr_probed_for_settings: false,
         save_failed_told,
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "tvos"))]
         pending_ios_events: Vec::new(),
     };
     match identity {
@@ -1165,7 +1167,7 @@ impl App {
     }
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "tvos")))]
 fn finish_app(mut app: App) -> Result<(), String> {
     eprintln!("nightjar: leaving");
     app.shutdown();
