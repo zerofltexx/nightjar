@@ -233,6 +233,11 @@ pub(crate) fn draw_overlay(gui: &mut Gui, window: *mut SDL_Window, renderer: *mu
     ensure_overlay_fonts(&gui.ctx, strings::current(), &s.facts.app_name, &s.facts.host_name);
     // The Control Center's rows name their keys only with a keyboard in hand, as the launcher's.
     nightjar_desktop_ui::menu_style::set_keys_named(&gui.ctx, overlay.input.names_keys());
+    // The tiles' buttons as the controllers in hand label them, none without one.
+    nightjar_desktop_ui::stream_menu::set_pad_style(
+        &gui.ctx,
+        (pads.connected_count() > 0).then(|| glyphs::Style::of_brands(pads.pads.iter().map(gamepad::Pad::brand))),
+    );
     gui.follow_overlay_zoom(window, s.menu_visible, overlay.ui_zoom, overlay.control_center_scale);
     s.mobile.ui_zoom_factor = gui.ctx.zoom_factor().max(0.1);
     ui::safe_area::set_mobile_context(
