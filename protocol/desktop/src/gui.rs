@@ -17,6 +17,28 @@ use sdl3_sys::everything::*;
 use crate::live_glass::{Stage, LIVE_BACKDROP};
 use crate::live_glass::{self, Chain, Glass, Tier};
 
+/// A text field's keyboard on tvOS (`Gui::text_field`).
+#[derive(Clone, Copy, Debug, Default)]
+struct TextField {
+    focused: bool,
+    open: bool,
+    /// The Select that opened it is still down: its release belongs to it.
+    arming: bool,
+    /// The keyboard was asked for last frame: SDL's state then says whether it is still up.
+    shown: bool,
+    /// A paired keyboard, not the remote, was the last to press a key: a focused field takes its
+    /// typing at once, as on any computer.
+    keyboard: bool,
+    /// When the remote's select went down, while it is held: let go before [`HOLD_OK`] it is Go,
+    /// held that long it is More (Hold Select; a remote has no Y).
+    held: Option<std::time::Instant>,
+    /// The hold became More: its release is not Go too.
+    long: bool,
+}
+
+/// How long the remote's select is held to be More.
+const HOLD_OK: std::time::Duration = std::time::Duration::from_millis(500);
+
 pub struct Gui {
     pub ctx: egui::Context,
     textures: HashMap<TextureId, *mut SDL_Texture>,
@@ -30,6 +52,11 @@ pub struct Gui {
     focused: bool,
     ime_composing: bool,
     ime_area: Option<([i32; 4], i32)>,
+    /// tvOS: a text field with focus asks for no keyboard until it is opened with Select, so moving
+    /// focus across one (the remote passes Settings' search on the way up) does not bring up the
+    /// full-screen keyboard. `focused` is whether a field had focus last frame, `open` whether the
+    /// player opened it.
+    text_field: TextField,
     /// Screen readers, once attached to the window (a11y.rs).
     a11y: Option<crate::a11y::Accessibility>,
     /// Whether the coming passes are worth a screen reader's tree (see [`Self::set_readable`]).
@@ -223,8 +250,8 @@ fn modifiers_of(m: SDL_Keymod) -> Modifiers {
         alt: has(SDL_KMOD_ALT),
         ctrl,
         shift: has(SDL_KMOD_SHIFT),
-        mac_cmd: cfg!(any(target_os = "macos", target_os = "ios")) && has(SDL_KMOD_GUI),
-        command: if cfg!(any(target_os = "macos", target_os = "ios")) { has(SDL_KMOD_GUI) } else { ctrl },
+        mac_cmd: cfg!(any(target_os = "macos", target_os = "ios", target_os = "tvos")) && has(SDL_KMOD_GUI),
+        command: if cfg!(any(target_os = "macos", target_os = "ios", target_os = "tvos")) { has(SDL_KMOD_GUI) } else { ctrl },
     }
 }
 
@@ -322,6 +349,7 @@ impl Gui {
             focused: true,
             ime_composing: false,
             ime_area: None,
+            text_field: TextField::default(),
             a11y: None,
             readable: true,
             ran: Instant::now(),
@@ -458,9 +486,25 @@ impl Gui {
         self.touch_release_pending = false;
     }
 
+    /// A press and release of `key`, as a key the launcher binds would send them.
+    fn push_key(&mut self, key: Key) {
+        for pressed in [true, false] {
+            self.events.push(Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: self.modifiers });
+        }
+    }
+
     /// Drains queued events for one egui pass, appending `PointerGone` if a touch ended without
     /// a matching `SDL_TOUCH_MOUSEID` button release.
     pub(crate) fn take_events(&mut self) -> Vec<Event> {
+        // The remote's select held long enough is More (the launcher's F), once.
+        if let Some(since) = self.text_field.held.filter(|_| !self.text_field.long) {
+            if since.elapsed() >= HOLD_OK {
+                self.text_field.long = true;
+                self.push_key(Key::F);
+            } else {
+                self.ctx.request_repaint_after(HOLD_OK - since.elapsed());
+            }
+        }
         let mut events = std::mem::take(&mut self.events);
         if self.touch_release_pending && !self.deferring_touch_frame {
             events.push(Event::PointerGone);
@@ -646,6 +690,43 @@ impl Gui {
                 SDL_EVENT_KEY_DOWN | SDL_EVENT_KEY_UP => {
                     let k = event.key;
                     self.sync_modifiers(modifiers_of(k.r#mod));
+                    // tvOS: the remote's presses are SDL's global keyboard's (id 0), a paired
+                    // keyboard's its own.
+                    let remote = k.which == SDL_KeyboardID(0);
+                    if cfg!(target_os = "tvos") && k.down {
+                        self.text_field.keyboard = !remote;
+                    }
+                    // tvOS: Select on a field opens its keyboard and stops there; the keyboard's
+                    // own Return (Done) goes on to the field and closes it.
+                    if cfg!(target_os = "tvos") && remote && key_of(k.key) == Some(Key::Enter) && self.text_field.focused {
+                        if !self.text_field.open {
+                            if k.down {
+                                self.text_field.open = true;
+                                self.text_field.arming = true;
+                            }
+                            return true;
+                        }
+                        if self.text_field.arming {
+                            self.text_field.arming = k.down;
+                            return true;
+                        }
+                        if !k.down {
+                            self.text_field.open = false;
+                        }
+                    }
+                    // tvOS: the remote's select is Go when let go of, More once held (Hold Select).
+                    if cfg!(target_os = "tvos") && remote && key_of(k.key) == Some(Key::Enter) {
+                        if k.down {
+                            if !k.repeat {
+                                self.text_field.held = Some(std::time::Instant::now());
+                                self.text_field.long = false;
+                                self.ctx.request_repaint_after(HOLD_OK);
+                            }
+                        } else if self.text_field.held.take().is_some() && !std::mem::take(&mut self.text_field.long) {
+                            self.push_key(Key::Enter);
+                        }
+                        return true;
+                    }
                     if let Some(key) = key_of(k.key) {
                         if k.down {
                             let paste = (key == Key::V && self.modifiers.command)
@@ -827,8 +908,26 @@ impl Gui {
         // pixels_per_point` inverted); the zoom alone put it at the wrong place on HiDPI.
         let scale = Scale::of(window);
         let factor = self.ctx.zoom_factor() * scale.pixels_per_point / scale.density;
+        let ime = if cfg!(target_os = "tvos") {
+            // A keyboard put away without Done (Menu) closes the field too, or it would come back.
+            // SAFETY: a live window.
+            if self.text_field.open && self.text_field.shown && !unsafe { SDL_TextInputActive(window) } {
+                self.text_field.open = false;
+            }
+            self.text_field.focused = output.ime.is_some();
+            if !self.text_field.focused {
+                self.text_field.open = false;
+            }
+            if !self.text_field.open {
+                self.text_field.arming = false;
+            }
+            self.text_field.shown = self.text_field.open;
+            output.ime.filter(|_| self.text_field.open || self.text_field.keyboard)
+        } else {
+            output.ime
+        };
         // SAFETY: a live window.
-        unsafe { ime::sync_platform_text_input(window, &mut self.ime_area, output.ime, factor) };
+        unsafe { ime::sync_platform_text_input(window, &mut self.ime_area, ime, factor) };
         for command in &output.commands {
             if let egui::OutputCommand::CopyText(text) = command
                 && let Ok(text) = CString::new(text.as_str()) {
