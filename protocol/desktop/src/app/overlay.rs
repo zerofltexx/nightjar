@@ -644,9 +644,9 @@ fn overlay_digest(
 /// Where the overlay sits: its corner, 16 points in from both edges.
 pub(crate) fn overlay_anchor(corner: config::OverlayCorner) -> (egui::Align2, egui::Vec2) {
     use config::OverlayCorner;
-    // On an Apple TV clear of the overscan: the design's TV margin at the sides, the system's
-    // 30 at the top and foot and 12 more, as the launcher keeps.
-    let (x, y) = if cfg!(target_os = "tvos") { (48.0, 42.0) } else { (16.0, 16.0) };
+    // On an Apple TV too: a TV set to show the whole picture (as Apple TV asks) has no overscan
+    // to keep clear of, and the stream's own corners reach the edge anyway.
+    let (x, y) = (16.0, 16.0);
     match corner {
         OverlayCorner::TopLeft => (egui::Align2::LEFT_TOP, egui::vec2(x, y)),
         OverlayCorner::TopRight => (egui::Align2::RIGHT_TOP, egui::vec2(-x, y)),

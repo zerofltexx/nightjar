@@ -30,7 +30,7 @@ struct TextField {
     /// typing at once, as on any computer.
     keyboard: bool,
     /// When the remote's select went down, while it is held: let go before [`HOLD_OK`] it is Go,
-    /// held that long it is More (the design's Hold OK; a remote has no Y).
+    /// held that long it is More (Hold Select; a remote has no Y).
     held: Option<std::time::Instant>,
     /// The hold became More: its release is not Go too.
     long: bool,
@@ -714,7 +714,7 @@ impl Gui {
                             self.text_field.open = false;
                         }
                     }
-                    // tvOS: the remote's select is Go when let go of, More once held (Hold OK).
+                    // tvOS: the remote's select is Go when let go of, More once held (Hold Select).
                     if cfg!(target_os = "tvos") && remote && key_of(k.key) == Some(Key::Enter) {
                         if k.down {
                             if !k.repeat {

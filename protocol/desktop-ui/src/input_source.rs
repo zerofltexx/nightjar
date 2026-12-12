@@ -72,10 +72,14 @@ impl InputSource {
             Some(Glyph::Escape) => key(Key::Escape),
             Some(Glyph::Key("F")) => key(Key::F),
             Some(Glyph::Key(other)) => vec![Piece::Key(crate::strings::tr(other).to_owned())],
-            // An Apple TV's remote: OK, Hold OK (More, as the design's remote has no Y) and Back.
-            Some(glyph @ (Glyph::RemoteOk | Glyph::RemoteHoldOk | Glyph::RemoteBack)) => {
-                vec![Piece::Key(crate::strings::tr(glyph.en()).to_owned())]
+            // An Apple TV's remote, in Apple's words: the clickpad's centre is Select (its OK, the
+            // name the shared table gives a TV remote, is not on a Siri Remote), held for More as a
+            // held controller button reads, and Back.
+            Some(Glyph::RemoteOk) => vec![Piece::Key(crate::strings::tr("Select").to_owned())],
+            Some(Glyph::RemoteHoldOk) => {
+                vec![Piece::Word(crate::strings::tr("Hold").to_owned()), Piece::Key(crate::strings::tr("Select").to_owned())]
             }
+            Some(Glyph::RemoteBack) => vec![Piece::Key(crate::strings::tr(Glyph::RemoteBack.en()).to_owned())],
         }
     }
 }

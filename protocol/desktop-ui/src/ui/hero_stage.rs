@@ -689,7 +689,7 @@ fn buttons_row_id() -> Id {
 }
 
 /// The hero's row of buttons, where this pass drew one: the design's TV Home names its buttons
-/// beside them ("OK Play · Hold OK Favourite") and not in a corner over the shelves.
+/// beside them ("Select Play · Hold Select Favourite") and not in a corner over the shelves.
 pub(in crate::ui) fn buttons_row(ctx: &egui::Context) -> Option<Rect> {
     let pass = ctx.cumulative_pass_nr();
     ctx.data(|d| d.get_temp::<(u64, Rect)>(buttons_row_id())).filter(|row| row.0 == pass).map(|row| row.1)
