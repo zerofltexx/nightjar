@@ -160,6 +160,19 @@ impl Scale {
         }
     }
 
+    /// egui's points to pixels for a pass that draws `output_w` pixels across. On Apple TV that
+    /// is the drawable's width over the window's width in points: UIKit sizes the Metal drawable
+    /// from its layer's scale, set when the view was made, while SDL's display scale follows the
+    /// screen's scale now. After the TV woke the two once differed, and the launcher and the
+    /// Control Center drew at twice their size until Nightjar was opened again.
+    pub fn for_output(&self, output_w: i32) -> f32 {
+        if cfg!(target_os = "tvos") && self.size.x > 0.0 && output_w > 0 {
+            output_w as f32 / self.size.x
+        } else {
+            self.pixels_per_point
+        }
+    }
+
     /// Window coordinates to egui points.
     pub fn point(&self, x: f32, y: f32) -> Pos2 {
         let f = self.density / self.pixels_per_point;
@@ -432,13 +445,16 @@ impl Gui {
 
     /// How long until egui wants its next pass, at most one per `frame` after the last: hover
     /// fades, smooth scrolling, an opening list or a layout settling after a click ask for frames
-    /// of their own, without any input arriving. None while nothing animates.
+    /// of their own, without any input arriving. None while nothing animates and no remote select
+    /// is held: a held one wakes the loop when it becomes More, with no input arriving then either.
     pub fn repaint_in(&self, frame: Duration) -> Option<Duration> {
-        if self.repaint_delay == Duration::MAX {
-            return None;
+        let now = Instant::now();
+        let hold = self.text_field.held.filter(|_| !self.text_field.long).map(|since| (since + HOLD_OK).saturating_duration_since(now));
+        let egui = (self.repaint_delay != Duration::MAX).then(|| (self.ran + self.repaint_delay.max(frame)).saturating_duration_since(now));
+        match (egui, hold) {
+            (Some(egui), Some(hold)) => Some(egui.min(hold)),
+            (egui, hold) => egui.or(hold),
         }
-        let due = self.ran + self.repaint_delay.max(frame);
-        Some(due.saturating_duration_since(Instant::now()))
     }
 
     /// Gives screen readers the launcher and the stream menu. Call before the window is shown.
@@ -497,13 +513,11 @@ impl Gui {
     /// a matching `SDL_TOUCH_MOUSEID` button release.
     pub(crate) fn take_events(&mut self) -> Vec<Event> {
         // The remote's select held long enough is More (the launcher's F), once.
-        if let Some(since) = self.text_field.held.filter(|_| !self.text_field.long) {
-            if since.elapsed() >= HOLD_OK {
-                self.text_field.long = true;
-                self.push_key(Key::F);
-            } else {
-                self.ctx.request_repaint_after(HOLD_OK - since.elapsed());
-            }
+        if let Some(since) = self.text_field.held.filter(|_| !self.text_field.long)
+            && since.elapsed() >= HOLD_OK
+        {
+            self.text_field.long = true;
+            self.push_key(Key::F);
         }
         let mut events = std::mem::take(&mut self.events);
         if self.touch_release_pending && !self.deferring_touch_frame {
@@ -720,7 +734,6 @@ impl Gui {
                             if !k.repeat {
                                 self.text_field.held = Some(std::time::Instant::now());
                                 self.text_field.long = false;
-                                self.ctx.request_repaint_after(HOLD_OK);
                             }
                         } else if self.text_field.held.take().is_some() && !std::mem::take(&mut self.text_field.long) {
                             self.push_key(Key::Enter);
@@ -819,8 +832,9 @@ impl Gui {
         let (mut w, mut h) = (0, 0);
         // SAFETY: a live renderer.
         unsafe { SDL_GetCurrentRenderOutputSize(renderer, &mut w, &mut h) };
+        let native = scale.for_output(w);
         // The UI zoom multiplies the display scale; egui lays out in points of the product.
-        let ppp = scale.pixels_per_point * self.ctx.zoom_factor();
+        let ppp = native * self.ctx.zoom_factor();
         if let Some(a11y) = &mut self.a11y {
             a11y.begin_pass(&self.ctx, &mut self.events, self.readable);
         }
@@ -840,13 +854,13 @@ impl Gui {
             ..Default::default()
         };
         if let Some(viewport) = input.viewports.get_mut(&egui::ViewportId::ROOT) {
-            viewport.native_pixels_per_point = Some(scale.pixels_per_point);
+            viewport.native_pixels_per_point = Some(native);
             viewport.monitor_size = monitor;
         } else {
             input.viewports.insert(
                 egui::ViewportId::ROOT,
                 egui::ViewportInfo {
-                    native_pixels_per_point: Some(scale.pixels_per_point),
+                    native_pixels_per_point: Some(native),
                     monitor_size: monitor,
                     focused: Some(self.focused),
                     ..Default::default()
@@ -965,7 +979,7 @@ impl Gui {
         let (mut w, mut h) = (0, 0);
         // SAFETY: a live renderer and two live integers.
         unsafe { SDL_GetCurrentRenderOutputSize(renderer, &mut w, &mut h) };
-        ((w, h), Scale::of(window).pixels_per_point * self.ctx.zoom_factor())
+        ((w, h), Scale::of(window).for_output(w) * self.ctx.zoom_factor())
     }
 
     /// The digest of the overlay pass that drew last, if any.
