@@ -44,7 +44,7 @@ strip_bin=$(xcrun --sdk "$sdk" --find strip)
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ffmpeg_patches=("$here"/ffmpeg-patches/macos/*.patch)
-sdl_patches=("$here"/../vendor/sdl3-src/patches/metal-command-queue.patch "$here"/../vendor/sdl3-src/patches/mfi-dualsense-adaptive-triggers.patch)
+sdl_patches=("$here"/../vendor/sdl3-src/patches/metal-command-queue.patch "$here"/../vendor/sdl3-src/patches/mfi-dualsense-adaptive-triggers.patch "$here"/../vendor/sdl3-src/patches/mfi-dualsense-acceleration.patch)
 stamp=$(cat "$0" "${ffmpeg_patches[@]}" "${sdl_patches[@]}" | shasum -a 256 | cut -c1-12)
 work="$cache/$sdk-$arch-$deploy-$stamp"
 prefix="$work/prefix"

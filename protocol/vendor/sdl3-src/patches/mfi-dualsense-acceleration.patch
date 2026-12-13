@@ -1,0 +1,22 @@
+--- a/src/joystick/apple/SDL_mfijoystick.m
++++ b/src/joystick/apple/SDL_mfijoystick.m
+@@ -948,7 +948,9 @@
+             if (motion && motion.hasRotationRate) {
+                 SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_GYRO, 0.0f);
+             }
+-            if (motion && motion.hasGravityAndUserAcceleration) {
++            /* A DualShock 4 or DualSense has no separate gravity and user acceleration, only the
++             * total `acceleration`, which is what the accelerometer reports. */
++            if (motion && (motion.hasGravityAndUserAcceleration || motion.hasRotationRate)) {
+                 SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_ACCEL, 0.0f);
+             }
+         }
+@@ -1206,7 +1208,7 @@
+                     data[2] = -rate.y;
+                     SDL_SendJoystickSensor(timestamp, joystick, SDL_SENSOR_GYRO, timestamp, data, 3);
+                 }
+-                if (motion.hasGravityAndUserAcceleration) {
++                if (motion.hasGravityAndUserAcceleration || motion.hasRotationRate) {
+                     GCAcceleration accel = motion.acceleration;
+                     data[0] = -accel.x * SDL_STANDARD_GRAVITY;
+                     data[1] = -accel.y * SDL_STANDARD_GRAVITY;
