@@ -67,9 +67,9 @@ pub fn follow_focus_under(ui: &mut egui::Ui, area: impl std::hash::Hash + std::f
 #[derive(Clone, Copy, Default)]
 pub struct AutoZoom(pub bool);
 
-/// The arrows on a TV, as a TV's focus engine moves them: what lies along the row (Left, Right) or
-/// the column (Up, Down) first, the nearest of it; else the nearest anything that way, with no cone
-/// to fall outside of. egui's own move takes the nearest in a 90° cone, so a near item up and to
+/// The arrows on a TV, as a TV's focus engine moves them: Left and Right go along the row only;
+/// Up and Down take the column first, the nearest of it, else the nearest anything that way, with
+/// no cone to fall outside of. egui's own move takes the nearest in a 90° cone, so a near item up and to
 /// the side beats one across the row (Back to the page's own controls went to the top bar), and a
 /// top bar outside the cone is not reached at all (Help's chips). Called after the page, with the
 /// focus `before` it: a page or widget that moved focus itself, or uses the arrows itself (a text
@@ -150,6 +150,11 @@ fn tv_pick(from: egui::Rect, direction: egui::Vec2, candidates: &[(egui::Id, egu
                 let gap = if direction.y > 0.0 { rect.min.y - from.max.y } else { from.min.y - rect.max.y };
                 (gap.max(0.0), rect.x_range().intersection(from.x_range()).span() > 0.0, (rect.center().x - from.center().x).abs())
             };
+            // Left and Right keep to the row, as a TV's focus engine does: at the end of a row they
+            // stay, rather than leave for the top bar or a row above.
+            if horizontal && !beam {
+                return None;
+            }
             let score = if beam { gap } else { gap + 2.0 * across };
             Some((!beam, score, across, *id))
         })
@@ -182,6 +187,15 @@ mod tv_focus_tests {
         let tab = (Id::unique("home"), r(185.0, 50.0, 110.0, 48.0));
         let filters = (Id::unique("filters"), r(592.0, 121.0, 150.0, 38.0));
         assert_eq!(tv_pick(back, Vec2::RIGHT, &[tab, filters], None), Some(Id::unique("filters")));
+    }
+
+    #[test]
+    fn right_from_the_last_item_of_a_row_stays() {
+        // A PC's only game, the top bar above it and the page's own buttons far right above.
+        let tile = r(37.0, 165.0, 183.0, 265.0);
+        let home = (Id::unique("home"), r(190.0, 50.0, 90.0, 48.0));
+        let refresh = (Id::unique("refresh"), r(865.0, 117.0, 46.0, 46.0));
+        assert_eq!(tv_pick(tile, Vec2::RIGHT, &[home, refresh], None), None);
     }
 
     #[test]
