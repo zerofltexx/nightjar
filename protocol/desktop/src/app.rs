@@ -696,8 +696,8 @@ impl App {
                 self.pad_poll.polled(now);
             }
             let queued = std::mem::take(&mut self.pending_ios_events);
-            for event in queued {
-                let _ = self.poll_launcher_event(&event);
+            for queued in queued {
+                let _ = self.poll_launcher_event(&queued.event);
             }
             // SAFETY: non-blocking event drain inside UIKit's SDL_AppIterate callback.
             let mut event: SDL_Event = unsafe { std::mem::zeroed() };
@@ -779,8 +779,8 @@ impl App {
                 self.pad_poll.polled(now);
             }
             let queued = std::mem::take(&mut self.pending_ios_events);
-            for event in queued {
-                let _ = self.poll_stream_event(&event);
+            for queued in queued {
+                let _ = self.poll_stream_event(&queued.event);
             }
             // SAFETY: non-blocking event drain inside UIKit's SDL_AppIterate callback.
             let mut event: SDL_Event = unsafe { std::mem::zeroed() };

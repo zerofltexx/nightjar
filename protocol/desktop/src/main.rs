@@ -253,7 +253,46 @@ struct App {
     save_failed_told: bool,
     /// Events queued by iOS's `SDL_AppEvent` callback for the next `SDL_AppIterate` pass.
     #[cfg(any(target_os = "ios", target_os = "tvos"))]
-    pending_ios_events: Vec<SDL_Event>,
+    pending_ios_events: Vec<QueuedEvent>,
+}
+
+/// An event `SDL_AppEvent` keeps for the next `SDL_AppIterate`, with its own copy of the text a
+/// drop or text event points to. SDL frees that text when its event pump next runs, and a
+/// foreground change hands queued events over outside the pump, so the pump can come first: a
+/// URL that opened the app (a Top Shelf card, a pairing link) was gone by the time it was read.
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
+pub(crate) struct QueuedEvent {
+    pub event: SDL_Event,
+    _text: Vec<std::ffi::CString>,
+}
+
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
+impl QueuedEvent {
+    fn new(mut event: SDL_Event) -> Self {
+        let mut text = Vec::new();
+        let mut own = |field: &mut *const std::ffi::c_char| {
+            if !field.is_null() {
+                // SAFETY: SDL's text is NUL-terminated and still alive inside the callback.
+                let copy = unsafe { std::ffi::CStr::from_ptr(*field) }.to_owned();
+                *field = copy.as_ptr();
+                text.push(copy);
+            }
+        };
+        // SAFETY: each arm reads the union member its event type names.
+        unsafe {
+            match SDL_EventType(event.r#type) {
+                SDL_EVENT_DROP_BEGIN | SDL_EVENT_DROP_FILE | SDL_EVENT_DROP_TEXT
+                | SDL_EVENT_DROP_COMPLETE | SDL_EVENT_DROP_POSITION => {
+                    own(&mut event.drop.source);
+                    own(&mut event.drop.data);
+                }
+                SDL_EVENT_TEXT_INPUT => own(&mut event.text.text),
+                SDL_EVENT_TEXT_EDITING => own(&mut event.edit.text),
+                _ => {}
+            }
+        }
+        Self { event, _text: text }
+    }
 }
 
 #[cfg(any(target_os = "ios", target_os = "tvos"))]
@@ -270,7 +309,7 @@ mod ios_main {
         need_suspend: AtomicBool,
         need_resume: AtomicBool,
         need_low_mem: AtomicBool,
-        events: Mutex<Vec<SDL_Event>>,
+        events: Mutex<Vec<QueuedEvent>>,
     }
 
     pub(super) fn enter() {
@@ -408,7 +447,7 @@ mod ios_main {
             }
             _ => {
                 if let Ok(mut q) = state.events.lock() {
-                    q.push(ev);
+                    q.push(QueuedEvent::new(ev));
                 }
                 SDL_APP_CONTINUE
             }
