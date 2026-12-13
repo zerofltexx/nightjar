@@ -1,0 +1,112 @@
+--- a/src/joystick/apple/SDL_mfijoystick.m
++++ b/src/joystick/apple/SDL_mfijoystick.m
+@@ -1515,8 +1515,109 @@
+     return SDL_Unsupported();
+ }
+ 
++#ifdef SDL_JOYSTICK_MFI
++/* One trigger's effect in the DualSense's own output report format, a mode byte and 10
++ * parameters, on GCDualSenseAdaptiveTrigger. Zone strengths and amplitudes are packed 3 bits
++ * per zone, 0 to 7 for 1/8 to 8/8; a zone bit that is clear has none. */
++static float IOS_DS5Zone(Uint16 zones, Uint32 packed, int zone)
++{
++    if (!(zones & (1 << zone))) {
++        return 0.0f;
++    }
++    return (float)(((packed >> (3 * zone)) & 0x07) + 1) / 8.0f;
++}
++
++API_AVAILABLE(macos(12.3), ios(15.4), tvos(15.4))
++static void IOS_JoystickSetTriggerEffect(GCDualSenseAdaptiveTrigger *trigger, const Uint8 *effect)
++{
++    const Uint8 mode = effect[0];
++    const Uint8 *p = &effect[1];
++    const Uint16 zones = (Uint16)(p[0] | (p[1] << 8));
++    const Uint32 packed = (Uint32)p[2] | ((Uint32)p[3] << 8) | ((Uint32)p[4] << 16) | ((Uint32)p[5] << 24);
++    int i;
++
++    switch (mode) {
++    case 0x21: { // Feedback: resistance per zone
++        GCDualSenseAdaptiveTriggerPositionalResistiveStrengths strengths;
++        for (i = 0; i < (int)GCDualSenseAdaptiveTriggerDiscretePositionCount; ++i) {
++            strengths.values[i] = IOS_DS5Zone(zones, packed, i);
++        }
++        [trigger setModeFeedbackWithResistiveStrengths:strengths];
++        break;
++    }
++    case 0x25: { // Weapon: resistance from the start zone that gives way at the end zone
++        int start = -1, end = -1;
++        for (i = 0; i < (int)GCDualSenseAdaptiveTriggerDiscretePositionCount; ++i) {
++            if (zones & (1 << i)) {
++                if (start < 0) {
++                    start = i;
++                } else {
++                    end = i;
++                }
++            }
++        }
++        if (start < 0 || end < 0) {
++            [trigger setModeOff];
++        } else {
++            [trigger setModeWeaponWithStartPosition:start / 9.0f endPosition:end / 9.0f resistiveStrength:((p[2] & 0x07) + 1) / 8.0f];
++        }
++        break;
++    }
++    case 0x26: { // Vibration: amplitude per zone, at a frequency in Hz
++        GCDualSenseAdaptiveTriggerPositionalAmplitudes amplitudes;
++        for (i = 0; i < (int)GCDualSenseAdaptiveTriggerDiscretePositionCount; ++i) {
++            amplitudes.values[i] = IOS_DS5Zone(zones, packed, i);
++        }
++        [trigger setModeVibrationWithAmplitudes:amplitudes frequency:p[8] / 255.0f];
++        break;
++    }
++    case 0x01: // Simple feedback: position, strength
++        [trigger setModeFeedbackWithStartPosition:p[0] / 255.0f resistiveStrength:p[1] / 255.0f];
++        break;
++    case 0x02: // Simple weapon: start, end, strength
++        [trigger setModeWeaponWithStartPosition:p[0] / 255.0f endPosition:p[1] / 255.0f resistiveStrength:p[2] / 255.0f];
++        break;
++    case 0x06: // Simple vibration: frequency, amplitude, position
++        [trigger setModeVibrationWithStartPosition:p[2] / 255.0f amplitude:p[1] / 255.0f frequency:p[0] / 255.0f];
++        break;
++    default: // Off (0x05), and the modes GameController has no match for
++        [trigger setModeOff];
++        break;
++    }
++}
++#endif // SDL_JOYSTICK_MFI
++
+ static bool IOS_JoystickSendEffect(SDL_Joystick *joystick, const void *data, int size)
+ {
++#ifdef SDL_JOYSTICK_MFI
++    @autoreleasepool {
++        SDL_JoystickDeviceItem *device = joystick->hwdata;
++        const Uint8 *effects = (const Uint8 *)data;
++
++        if (device == NULL) {
++            return SDL_SetError("Controller is no longer connected");
++        }
++
++        /* A DualSense's effects as SDL's HIDAPI driver takes them (DS5EffectsState_t): enable
++         * bits at 0, the right trigger's effect at 10 and the left's at 21. Only the trigger
++         * effects have a GameController equivalent. */
++        if (device->is_ps5 && size >= 32) {
++            if (@available(macOS 12.3, iOS 15.4, tvOS 15.4, *)) {
++                GCController *controller = device->controller;
++                if ([controller.extendedGamepad isKindOfClass:[GCDualSenseGamepad class]]) {
++                    GCDualSenseGamepad *gamepad = (GCDualSenseGamepad *)controller.extendedGamepad;
++                    if (effects[0] & 0x04) {
++                        IOS_JoystickSetTriggerEffect(gamepad.rightTrigger, &effects[10]);
++                    }
++                    if (effects[0] & 0x08) {
++                        IOS_JoystickSetTriggerEffect(gamepad.leftTrigger, &effects[21]);
++                    }
++                    return true;
++                }
++            }
++        }
++    }
++#endif
+     return SDL_Unsupported();
+ }
+ 

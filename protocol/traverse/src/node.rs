@@ -544,7 +544,7 @@ pub(crate) fn is_transient_recv_error(error: &io::Error) -> bool {
         112, // EHOSTDOWN
         113, // EHOSTUNREACH
     ];
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos"))]
     const TRANSIENT_OS_ERRORS: &[i32] = &[
         40, // EMSGSIZE
         51, // ENETUNREACH
@@ -553,13 +553,7 @@ pub(crate) fn is_transient_recv_error(error: &io::Error) -> bool {
         64, // EHOSTDOWN
         65, // EHOSTUNREACH
     ];
-    #[cfg(not(any(
-        windows,
-        target_os = "linux",
-        target_os = "android",
-        target_os = "macos",
-        target_os = "ios"
-    )))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios", target_os = "tvos")))]
     const TRANSIENT_OS_ERRORS: &[i32] = &[];
 
     matches!(
@@ -937,15 +931,9 @@ mod tests {
         let transient_codes = [10040, 10051, 10052, 10055, 10065];
         #[cfg(any(target_os = "linux", target_os = "android"))]
         let transient_codes = [90, 101, 102, 105, 113];
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos"))]
         let transient_codes = [40, 51, 52, 55, 65];
-        #[cfg(not(any(
-            windows,
-            target_os = "linux",
-            target_os = "android",
-            target_os = "macos",
-            target_os = "ios"
-        )))]
+        #[cfg(not(any(windows, target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios", target_os = "tvos")))]
         let transient_codes: [i32; 0] = [];
 
         for code in transient_codes {
@@ -972,15 +960,9 @@ mod tests {
         let (netdown_code, enobufs_code) = (10050, 10055);
         #[cfg(any(target_os = "linux", target_os = "android"))]
         let (netdown_code, enobufs_code) = (100, 105);
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos"))]
         let (netdown_code, enobufs_code) = (50, 55);
-        #[cfg(not(any(
-            windows,
-            target_os = "linux",
-            target_os = "android",
-            target_os = "macos",
-            target_os = "ios"
-        )))]
+        #[cfg(not(any(windows, target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios", target_os = "tvos")))]
         let (netdown_code, enobufs_code) = (0, 0);
 
         // NetworkDown / ENETDOWN must back off immediately from the very first error.

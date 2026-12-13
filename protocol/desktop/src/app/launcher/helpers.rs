@@ -190,7 +190,7 @@ impl App {
             self.launcher.settings.windowed_launcher,
         );
         self.launcher_window_mode = wanted;
-        if cfg!(target_os = "ios") || handheld::fills_screen() || second_screen::this_process() { return; }
+        if cfg!(any(target_os = "ios", target_os = "tvos")) || handheld::fills_screen() || second_screen::this_process() { return; }
         let windowed = wanted == WindowMode::Windowed;
         // SAFETY: window calls on the main thread.
         unsafe {
@@ -220,7 +220,7 @@ impl App {
 
     /// Cocoa / UIKit delivers a URL opened by Launch Services or Universal Links as an SDL drop event.
     /// Queue it for the same confirmation and certificate checks as a command-line link.
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos"))]
     pub(crate) fn take_pairing_url(&self, event: &SDL_Event) -> bool {
         unsafe {
             if SDL_EventType(event.r#type) != SDL_EVENT_DROP_FILE || event.drop.data.is_null() {
@@ -234,6 +234,46 @@ impl App {
             }
         }
         false
+    }
+
+    /// A Top Shelf card's link (`top_shelf::play_link`), which tvOS opens as a URL: starts its game
+    /// the way `--host … --app …` does, and Nightjar stays open after it. One that arrives while a
+    /// stream runs or starts is left alone, as is a link that names no game.
+    #[cfg(target_os = "tvos")]
+    pub(crate) fn take_play_link(&mut self, event: &SDL_Event) -> bool {
+        // SAFETY: reading the event's type, and its NUL-terminated text when it is a drop.
+        let url = unsafe {
+            if SDL_EventType(event.r#type) != SDL_EVENT_DROP_FILE || event.drop.data.is_null() {
+                return false;
+            }
+            match std::ffi::CStr::from_ptr(event.drop.data).to_str() {
+                Ok(url) if crate::top_shelf::is_play_link(url) => url.to_owned(),
+                _ => return false,
+            }
+        };
+        let Some((host, app)) = crate::top_shelf::parse_play_link(&url) else { return true };
+        if self.streaming.is_some()
+            || self.attempts.is_connecting()
+            || self.cli.as_ref().is_some_and(|cli| !cli.finished() && cli.failed.is_none())
+        {
+            eprintln!("nightjar: a Top Shelf game was chosen while another starts or streams; it is left alone");
+            return true;
+        }
+        let launch = cli::Launch { host, app: Some(app), quit_on_exit: false, join: None, options: Default::default() };
+        match cli::CliLaunch::from_link(launch, &self.hosts) {
+            Ok(start) => self.cli = Some(start),
+            Err(why) => {
+                eprintln!("nightjar: a Top Shelf game did not start: {why}");
+                self.launcher.toast(crate::top_shelf::sentence(&why));
+            }
+        }
+        true
+    }
+
+    /// Writes the Top Shelf the Apple TV Home screen shows above Nightjar (`top_shelf`).
+    #[cfg(target_os = "tvos")]
+    pub(crate) fn publish_top_shelf(&self) {
+        crate::top_shelf::publish(&self.store, &self.launcher.recents, &self.hosts);
     }
 
     /// Saves updated native libraries and classic app lists drained from the host worker.

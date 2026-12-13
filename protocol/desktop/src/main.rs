@@ -37,6 +37,9 @@ mod pin_clock;
 mod power;
 mod self_update;
 mod startup;
+// Built everywhere for its tests; only Apple TV writes a Top Shelf and opens its links.
+#[cfg_attr(not(target_os = "tvos"), allow(dead_code))]
+mod top_shelf;
 mod tray;
 mod ui_feedback;
 mod update_check;
@@ -249,11 +252,50 @@ struct App {
     /// A save failed this run and the player was told: the one notice a run gives for it.
     save_failed_told: bool,
     /// Events queued by iOS's `SDL_AppEvent` callback for the next `SDL_AppIterate` pass.
-    #[cfg(target_os = "ios")]
-    pending_ios_events: Vec<SDL_Event>,
+    #[cfg(any(target_os = "ios", target_os = "tvos"))]
+    pending_ios_events: Vec<QueuedEvent>,
 }
 
-#[cfg(target_os = "ios")]
+/// An event `SDL_AppEvent` keeps for the next `SDL_AppIterate`, with its own copy of the text a
+/// drop or text event points to. SDL frees that text when its event pump next runs, and a
+/// foreground change hands queued events over outside the pump, so the pump can come first: a
+/// URL that opened the app (a Top Shelf card, a pairing link) was gone by the time it was read.
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
+pub(crate) struct QueuedEvent {
+    pub event: SDL_Event,
+    _text: Vec<std::ffi::CString>,
+}
+
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
+impl QueuedEvent {
+    fn new(mut event: SDL_Event) -> Self {
+        let mut text = Vec::new();
+        let mut own = |field: &mut *const std::ffi::c_char| {
+            if !field.is_null() {
+                // SAFETY: SDL's text is NUL-terminated and still alive inside the callback.
+                let copy = unsafe { std::ffi::CStr::from_ptr(*field) }.to_owned();
+                *field = copy.as_ptr();
+                text.push(copy);
+            }
+        };
+        // SAFETY: each arm reads the union member its event type names.
+        unsafe {
+            match SDL_EventType(event.r#type) {
+                SDL_EVENT_DROP_BEGIN | SDL_EVENT_DROP_FILE | SDL_EVENT_DROP_TEXT
+                | SDL_EVENT_DROP_COMPLETE | SDL_EVENT_DROP_POSITION => {
+                    own(&mut event.drop.source);
+                    own(&mut event.drop.data);
+                }
+                SDL_EVENT_TEXT_INPUT => own(&mut event.text.text),
+                SDL_EVENT_TEXT_EDITING => own(&mut event.edit.text),
+                _ => {}
+            }
+        }
+        Self { event, _text: text }
+    }
+}
+
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
 mod ios_main {
     use super::*;
     use std::cell::RefCell;
@@ -267,7 +309,7 @@ mod ios_main {
         need_suspend: AtomicBool,
         need_resume: AtomicBool,
         need_low_mem: AtomicBool,
-        events: Mutex<Vec<SDL_Event>>,
+        events: Mutex<Vec<QueuedEvent>>,
     }
 
     pub(super) fn enter() {
@@ -316,6 +358,9 @@ mod ios_main {
             false,
         ) {
             Ok(app) => {
+                // A Top Shelf from what an earlier run played, in case none was written yet.
+                #[cfg(target_os = "tvos")]
+                app.publish_top_shelf();
                 let state = Box::new(IosState {
                     app: RefCell::new(*app),
                     backgrounded: AtomicBool::new(false),
@@ -362,6 +407,9 @@ mod ios_main {
                             streaming.suspend_for_background(window, &mut app.pads);
                         }
                         app.save_for_next_run();
+                        // The Home screen shows the Top Shelf next: what was played, with its covers.
+                        #[cfg(target_os = "tvos")]
+                        app.publish_top_shelf();
                     } else {
                         state.need_suspend.store(true, Ordering::SeqCst);
                     }
@@ -399,7 +447,7 @@ mod ios_main {
             }
             _ => {
                 if let Ok(mut q) = state.events.lock() {
-                    q.push(ev);
+                    q.push(QueuedEvent::new(ev));
                 }
                 SDL_APP_CONTINUE
             }
@@ -483,12 +531,12 @@ mod ios_main {
     }
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
 fn main() {
     ios_main::enter();
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "tvos")))]
 fn main() {
     // Nightjar as root, holding one USB device for the Nightjar that asked for the password:
     // nothing else of the app starts, and nothing of the user's is read or written.
@@ -666,7 +714,7 @@ fn main() {
     }
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "tvos")))]
 fn run(
     launch: Option<cli::Launch>,
     started: open_play::Started,
@@ -682,7 +730,7 @@ fn run(
     finish_app(*app)
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "tvos")))]
 fn init_app_or_restart(
     launch: Option<cli::Launch>,
     started: open_play::Started,
@@ -692,7 +740,7 @@ fn init_app_or_restart(
     init_app_inner(launch, started, link, cli_disable_ui_gamepad)
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "tvos"))]
 fn init_app(
     launch: Option<cli::Launch>,
     started: open_play::Started,
@@ -804,6 +852,8 @@ fn init_app_inner(
     shortcuts::set_hotkeys(store.hotkeys());
     let mut launcher = Launcher::new(settings.clone(), profiles, store.shortcuts(), display);
     launcher.ios = cfg!(target_os = "ios");
+    // The Apple TV app draws the webOS app's TV interface: a remote or a controller, no touch.
+    launcher.tv = cfg!(target_os = "tvos");
     launcher.hdr_display = sdl::display_hdr_capable(window, renderer);
     launcher.profiles.screen = screen_of(window);
     launcher.hdr_calibration_store = store.hdr_calibrations();
@@ -1114,7 +1164,7 @@ fn init_app_inner(
         window_changed: true,
         hdr_probed_for_settings: false,
         save_failed_told,
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "tvos"))]
         pending_ios_events: Vec::new(),
     };
     match identity {
@@ -1165,7 +1215,7 @@ impl App {
     }
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "tvos")))]
 fn finish_app(mut app: App) -> Result<(), String> {
     eprintln!("nightjar: leaving");
     app.shutdown();

@@ -121,7 +121,7 @@ impl Connecting {
         waker: Waker,
         previous: Vec<crate::stream::Teardown>,
     ) -> Self {
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "tvos"))]
         {
             let with_mic = plan.settings.microphone && !plan.mic_only;
             crate::ios_bridge::configure_audio_session(
@@ -132,7 +132,7 @@ impl Connecting {
                 crate::ios_bridge::request_mic_permission();
             }
         }
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos"))]
         unsafe {
             if SDL_WasInit(SDL_INIT_AUDIO).0 == 0 && !SDL_InitSubSystem(SDL_INIT_AUDIO) {
                 eprintln!(
@@ -178,13 +178,13 @@ impl Connecting {
                     {
                         Ok((session, _)) if worker_interrupt.is_interrupted() => {
                             session.stop();
-                            #[cfg(target_os = "ios")]
+                            #[cfg(any(target_os = "ios", target_os = "tvos"))]
                             crate::ios_bridge::deactivate_audio_session();
                             Err("Cancelled.".into())
                         }
                         Ok((session, facts)) => Ok((session, facts, worker_plan)),
                         Err(e) => {
-                            #[cfg(target_os = "ios")]
+                            #[cfg(any(target_os = "ios", target_os = "tvos"))]
                             crate::ios_bridge::deactivate_audio_session();
                             Err(e)
                         }
@@ -194,7 +194,7 @@ impl Connecting {
                     if let Ok((session, _, _)) = err.0 {
                         session.stop();
                     }
-                    #[cfg(target_os = "ios")]
+                    #[cfg(any(target_os = "ios", target_os = "tvos"))]
                     crate::ios_bridge::deactivate_audio_session();
                 }
                 waker();
@@ -202,7 +202,7 @@ impl Connecting {
             .inspect_err(|e| eprintln!("nightjar: the connect thread cannot start: {e}"))
             .ok();
         if worker.is_none() {
-            #[cfg(target_os = "ios")]
+            #[cfg(any(target_os = "ios", target_os = "tvos"))]
             crate::ios_bridge::deactivate_audio_session();
             lock(&shared.teardowns).append(&mut lock(&stopping));
         }
@@ -260,7 +260,7 @@ impl Connecting {
                 wait.as_millis()
             );
         }
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "tvos"))]
         crate::ios_bridge::deactivate_audio_session();
         worker_ended && stopped
     }
@@ -314,7 +314,7 @@ impl Connecting {
                 if expired {
                     lock(&self.shared.roam_watch).take();
                     lock(&self.shared.teardowns).push(crate::stream::reap_session(session));
-                    #[cfg(target_os = "ios")]
+                    #[cfg(any(target_os = "ios", target_os = "tvos"))]
                     crate::ios_bridge::deactivate_audio_session();
                     Err(ConnectFailed::Message(recovery_gave_up(
                         lock(&self.shared.last_failure).as_deref(),
@@ -341,7 +341,7 @@ impl Connecting {
             }),
             Err(std::sync::mpsc::TryRecvError::Empty) => Ok(None),
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                #[cfg(target_os = "ios")]
+                #[cfg(any(target_os = "ios", target_os = "tvos"))]
                 crate::ios_bridge::deactivate_audio_session();
                 Err(ConnectFailed::Message(
                     "The connection attempt ended.".into(),

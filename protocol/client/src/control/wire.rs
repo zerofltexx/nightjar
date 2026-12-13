@@ -225,6 +225,9 @@ pub struct Opener {
     cipher: WireCipher,
     v2: bool,
     replay: ReplayWindow,
+    /// The host has numbered a message other than 0. Until it does, it may be one that numbers
+    /// every message 0 (Wolf), whose repeated 0 is taken as Moonlight takes it ([`Opener::open_into`]).
+    counts: bool,
     /// Decryption target kept across messages ([`Opener::open_into`]).
     pub(super) scratch: Vec<u8>,
 }
@@ -235,6 +238,7 @@ impl Opener {
             cipher: WireCipher::Aes(Box::new(Gcm::new(key))),
             v2,
             replay: ReplayWindow::default(),
+            counts: false,
             scratch: Vec::new(),
         }
     }
@@ -244,6 +248,7 @@ impl Opener {
             cipher: WireCipher::ChaCha(Box::new(ChaCha::new(key))),
             v2: true,
             replay: ReplayWindow::default(),
+            counts: false,
             scratch: Vec::new(),
         }
     }
@@ -286,7 +291,12 @@ impl Opener {
             }
         };
         opened.map_err(|_| OpenError::Authentication)?;
-        if !self.replay.accept(sequence) {
+        // Wolf seals every message under number 0: refusing the repeats dropped all but its first,
+        // the end of the stream among them. A repeated 0 passes while the host has never counted;
+        // once it has, a 0 again is a replay as any number seen is.
+        let fresh = self.replay.accept(sequence);
+        self.counts |= sequence != 0;
+        if !fresh && (sequence != 0 || self.counts) {
             return Err(OpenError::Replay(sequence));
         }
         let message_type = u16::from_le_bytes([self.scratch[0], self.scratch[1]]);
@@ -357,6 +367,25 @@ mod tests {
         let mut legacy = Opener::new(&KEY, false);
         let datagram = packet::encrypted_control(&KEY, 300, 0x0109, &[0, 0, 0, 0], false).unwrap();
         assert_eq!(legacy.open(&datagram), Ok((0x0109, vec![0; 4])));
+    }
+
+    /// A host that numbers every message 0 (Wolf) has each one taken; one that counts (Sunshine)
+    /// keeps the replay guard, a 0 again included.
+    #[test]
+    fn a_host_that_numbers_every_message_zero_is_heard_and_one_that_counts_is_guarded() {
+        let mut wolf = Opener::new(&KEY, true);
+        for (kind, body) in [(0x5502, vec![1u8]), (0x010b, vec![2]), (0x0109, vec![0, 0, 0, 0])] {
+            let datagram = packet::encrypted_control(&KEY, 0, kind, &body, true).unwrap();
+            assert_eq!(wolf.open(&datagram), Ok((kind, body)), "every message under number 0 is heard");
+        }
+
+        let mut sunshine = Opener::new(&KEY, true);
+        let first = packet::encrypted_control(&KEY, 0, 0x010b, &[1], true).unwrap();
+        assert!(sunshine.open(&first).is_ok());
+        let second = packet::encrypted_control(&KEY, 1, 0x010b, &[2], true).unwrap();
+        assert!(sunshine.open(&second).is_ok());
+        assert_eq!(sunshine.open(&first), Err(OpenError::Replay(0)), "a counting host's 0 is not taken twice");
+        assert_eq!(sunshine.open(&second), Err(OpenError::Replay(1)));
     }
 
     #[test]
