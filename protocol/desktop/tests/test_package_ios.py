@@ -130,6 +130,20 @@ class IosPackagingTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             package_ios.parse_ios_prefix("no prefix tag here\n/tmp/just-a-line\n")
 
+    def test_apple_tv_top_shelf_extension_belongs_to_the_app(self):
+        app = package_ios.build_info_plist("7.8.8", "17.0", simulator=False, platform="tvos")
+        schemes = [scheme for kind in app["CFBundleURLTypes"] for scheme in kind["CFBundleURLSchemes"]]
+        self.assertIn("nightjar", schemes, "the Top Shelf's cards open nightjar:// links")
+        self.assertIn("rubylight", schemes)
+        shelf = package_ios.top_shelf_info_plist("7.8.8-rc.1", "17.0")
+        self.assertEqual(shelf["CFBundleIdentifier"], app["CFBundleIdentifier"] + ".TopShelf")
+        self.assertEqual(shelf["CFBundlePackageType"], "XPC!")
+        self.assertEqual(shelf["CFBundleVersion"], "7.8.8")
+        self.assertEqual(shelf["CFBundleSupportedPlatforms"], ["AppleTVOS"])
+        self.assertEqual(shelf["NSExtension"]["NSExtensionPointIdentifier"], "com.apple.tv-top-shelf")
+        self.assertEqual(shelf["NSExtension"]["NSExtensionPrincipalClass"], "NJTopShelfProvider")
+        self.assertEqual(package_ios.app_group("tvos"), "group." + app["CFBundleIdentifier"])
+
 
 if __name__ == "__main__":
     unittest.main()

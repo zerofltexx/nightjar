@@ -247,6 +247,8 @@ impl App {
         if launcher_event_wakes_frame(event, controller_test, self.stick_nav.any_held()) {
             LAUNCHER_WAKE_EVENTS.with(|n| n.set(n.get().wrapping_add(1)));
         }
+        #[cfg(target_os = "tvos")]
+        if self.take_play_link(event) { return; }
         #[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos"))]
         if self.take_pairing_url(event) { return; }
         log_window_hdr(event);

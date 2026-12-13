@@ -37,6 +37,9 @@ mod pin_clock;
 mod power;
 mod self_update;
 mod startup;
+// Built everywhere for its tests; only Apple TV writes a Top Shelf and opens its links.
+#[cfg_attr(not(target_os = "tvos"), allow(dead_code))]
+mod top_shelf;
 mod tray;
 mod ui_feedback;
 mod update_check;
@@ -316,6 +319,9 @@ mod ios_main {
             false,
         ) {
             Ok(app) => {
+                // A Top Shelf from what an earlier run played, in case none was written yet.
+                #[cfg(target_os = "tvos")]
+                app.publish_top_shelf();
                 let state = Box::new(IosState {
                     app: RefCell::new(*app),
                     backgrounded: AtomicBool::new(false),
@@ -362,6 +368,9 @@ mod ios_main {
                             streaming.suspend_for_background(window, &mut app.pads);
                         }
                         app.save_for_next_run();
+                        // The Home screen shows the Top Shelf next: what was played, with its covers.
+                        #[cfg(target_os = "tvos")]
+                        app.publish_top_shelf();
                     } else {
                         state.need_suspend.store(true, Ordering::SeqCst);
                     }

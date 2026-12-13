@@ -191,6 +191,9 @@ pub struct CliLaunch {
     cancelled: bool,
     /// Why the start failed; the process then exits with an error.
     pub failed: Option<String>,
+    /// Started from a link inside the running app (an Apple TV Top Shelf card): a failure or a
+    /// cancel leaves Nightjar open, and the launch is done once its stream ends.
+    pub stays: bool,
 }
 
 impl CliLaunch {
@@ -206,6 +209,17 @@ impl CliLaunch {
         Ok(Self::resolved(launch, host))
     }
 
+    /// A launch a link asked for while Nightjar runs (see [`CliLaunch::stays`]).
+    #[cfg_attr(not(target_os = "tvos"), allow(dead_code))]
+    pub fn from_link(launch: Launch, hosts: &crate::hosts::Hosts) -> Result<Self, String> {
+        Ok(Self { stays: true, ..Self::new(launch, hosts)? })
+    }
+
+    /// Its stream started and has ended.
+    pub fn finished(&self) -> bool {
+        self.phase == Phase::Idle
+    }
+
     pub(super) fn resolved(launch: Launch, host: u64) -> Self {
         Self {
             launch,
@@ -215,6 +229,7 @@ impl CliLaunch {
             started: Instant::now(),
             cancelled: false,
             failed: None,
+            stays: false,
         }
     }
 

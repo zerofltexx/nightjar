@@ -19,6 +19,9 @@
 #import <Network/Network.h>
 #import <Security/Security.h>
 #import <UIKit/UIKit.h>
+#if TARGET_OS_TV
+#import <TVServices/TVServices.h>
+#endif
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <arpa/inet.h>
 #include <net/if.h>
@@ -1650,5 +1653,70 @@ bool nj_ios_keychain_read(const char *key, uint8_t **out_data, size_t *out_len) 
         return nj_ios_copy_out((__bridge_transfer NSData *)result, out_data, out_len);
     }
 }
+
+#if TARGET_OS_TV
+// The App Group Nightjar shares with its Top Shelf extension (desktop/tvos/TopShelf.m finds it the
+// same way): "group.<bundle id>" as built. A re-signing tool for a free developer account registers
+// groups per bundle: signing fresh, it renames every group to "<group>.<team id>"; re-signing, it
+// keeps the name and adds a "group.<bundle>.<team id>" of each bundle's own. So the plain name wins
+// whenever the profile lists it, and the team name only when it is the one listed. App Store and
+// Xcode builds carry no profile and keep the name as written.
+static NSString *nj_tv_app_group(void) {
+    NSString *base = [@"group." stringByAppendingString:NSBundle.mainBundle.bundleIdentifier ?: @""];
+    NSString *path = [NSBundle.mainBundle pathForResource:@"embedded" ofType:@"mobileprovision"];
+    NSData *profile = path ? [NSData dataWithContentsOfFile:path] : nil;
+    if (!profile) {
+        return base;
+    }
+    NSRange start = [profile rangeOfData:[@"<?xml" dataUsingEncoding:NSASCIIStringEncoding] options:0 range:NSMakeRange(0, profile.length)];
+    if (start.location == NSNotFound) {
+        return base;
+    }
+    NSRange end = [profile rangeOfData:[@"</plist>" dataUsingEncoding:NSASCIIStringEncoding] options:0 range:NSMakeRange(start.location, profile.length - start.location)];
+    if (end.location == NSNotFound) {
+        return base;
+    }
+    NSData *xml = [profile subdataWithRange:NSMakeRange(start.location, NSMaxRange(end) - start.location)];
+    id plist = [NSPropertyListSerialization propertyListWithData:xml options:NSPropertyListImmutable format:NULL error:NULL];
+    if (![plist isKindOfClass:NSDictionary.class]) {
+        return base;
+    }
+    id entitlements = plist[@"Entitlements"];
+    id groups = [entitlements isKindOfClass:NSDictionary.class] ? entitlements[@"com.apple.security.application-groups"] : nil;
+    id teams = plist[@"TeamIdentifier"];
+    id team = [teams isKindOfClass:NSArray.class] ? [teams firstObject] : nil;
+    NSString *teamGroup = [team isKindOfClass:NSString.class] ? [NSString stringWithFormat:@"%@.%@", base, team] : nil;
+    NSArray *listed = [groups isKindOfClass:NSArray.class] ? groups : @[];
+    return [listed containsObject:base] || !teamGroup || ![listed containsObject:teamGroup] ? base : teamGroup;
+}
+
+bool nj_tv_top_shelf_dir(char *out, size_t len) {
+    if (!out || len == 0) {
+        return false;
+    }
+    @autoreleasepool {
+        NSURL *group = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:nj_tv_app_group()];
+        if (!group) {
+            return false;
+        }
+        // tvOS keeps no app data outside Caches; the shelf is written again whenever Nightjar leaves.
+        NSURL *dir = [group URLByAppendingPathComponent:@"Library/Caches/TopShelf" isDirectory:YES];
+        if (![NSFileManager.defaultManager createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:NULL]) {
+            return false;
+        }
+        const char *path = dir.fileSystemRepresentation;
+        size_t size = path ? strlen(path) + 1 : 0;
+        if (size == 0 || size > len) {
+            return false;
+        }
+        memcpy(out, path, size);
+        return true;
+    }
+}
+
+void nj_tv_top_shelf_changed(void) {
+    [TVTopShelfContentProvider topShelfContentDidChange];
+}
+#endif // TARGET_OS_TV
 
 #endif // TARGET_OS_IPHONE

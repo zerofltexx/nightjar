@@ -93,6 +93,10 @@ mod ffi {
         pub fn nj_ios_battery_percent() -> i32;
         pub fn nj_ios_thermal_state() -> i32;
         pub fn nj_ios_keyboard_height() -> f32;
+        #[cfg(target_os = "tvos")]
+        pub fn nj_tv_top_shelf_dir(out: *mut c_char, len: usize) -> bool;
+        #[cfg(target_os = "tvos")]
+        pub fn nj_tv_top_shelf_changed();
         pub fn nj_ios_share_file(ui_window: *mut c_void, path: *const c_char) -> bool;
         pub fn nj_ios_install_pencil_interaction(ui_window: *mut c_void);
         pub fn nj_ios_take_pencil_taps() -> u32;
@@ -738,4 +742,24 @@ mod tests {
             ]
         );
     }
+}
+
+/// The folder in the App Group Nightjar shares with its Top Shelf extension, made if missing. None
+/// when the app has no such group (signed without it).
+#[cfg(target_os = "tvos")]
+pub fn top_shelf_dir() -> Option<std::path::PathBuf> {
+    let mut buf = vec![0u8; 1024];
+    // SAFETY: `buf` is writable for its whole length; on success the bridge leaves a NUL-terminated path in it.
+    if !unsafe { ffi::nj_tv_top_shelf_dir(buf.as_mut_ptr().cast(), buf.len()) } {
+        return None;
+    }
+    let path = std::ffi::CStr::from_bytes_until_nul(&buf).ok()?.to_str().ok()?;
+    Some(std::path::PathBuf::from(path))
+}
+
+/// Tells tvOS the Top Shelf's content changed, so the Home screen asks the extension again.
+#[cfg(target_os = "tvos")]
+pub fn top_shelf_changed() {
+    // SAFETY: A class method with no arguments.
+    unsafe { ffi::nj_tv_top_shelf_changed() }
 }

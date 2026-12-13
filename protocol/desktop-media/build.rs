@@ -195,6 +195,9 @@ fn main() {
         // Device motion (the gyro fallback for controllers without one) is iPhone and iPad only.
         if !tvos {
             println!("cargo:rustc-link-lib=framework=CoreMotion");
+        } else {
+            // The Top Shelf: telling the Home screen its content changed.
+            println!("cargo:rustc-link-lib=framework=TVServices");
         }
         for syslib in ["iconv", "z", "bz2", "c++"] {
             println!("cargo:rustc-link-lib={syslib}");

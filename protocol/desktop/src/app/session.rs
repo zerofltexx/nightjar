@@ -1054,6 +1054,10 @@ impl App {
         // The stream ends on it (`render_device_ended`); the launcher then makes the renderer again.
         // SAFETY: reading the event type.
         self.note_render_device(SDL_EventType(unsafe { event.r#type }));
+        #[cfg(target_os = "tvos")]
+        if self.take_play_link(event) {
+            return;
+        }
         #[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos"))]
         if self.take_pairing_url(event) {
             return;

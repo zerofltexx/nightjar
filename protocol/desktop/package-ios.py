@@ -183,7 +183,12 @@ def build_info_plist(
                 {
                     "CFBundleURLName": "Rubylight pairing",
                     "CFBundleURLSchemes": ["rubylight"],
-                }
+                },
+                {
+                    # The Top Shelf's cards (desktop/src/top_shelf.rs).
+                    "CFBundleURLName": "Nightjar games",
+                    "CFBundleURLSchemes": ["nightjar"],
+                },
             ],
         }
         if has_asset_catalog:
@@ -450,6 +455,60 @@ def sdk_build_keys(sdk):
     }
 
 
+def app_group(platform):
+    """The App Group the Apple TV app shares with its Top Shelf extension. A re-signing tool for a
+    free developer account registers it with the team id appended; both sides look for that too."""
+    return f"group.{PLATFORMS[platform]['bundle_id']}"
+
+
+def top_shelf_info_plist(version, deploy, simulator=False):
+    """The Info.plist of TopShelf.appex, the Apple TV Home screen's row of games above Nightjar."""
+    spec = PLATFORMS["tvos"]
+    return {
+        "CFBundleExecutable": "TopShelf",
+        "CFBundleName": "TopShelf",
+        "CFBundleDisplayName": "Nightjar",
+        "CFBundleIdentifier": f"{spec['bundle_id']}.TopShelf",
+        "CFBundlePackageType": "XPC!",
+        "CFBundleInfoDictionaryVersion": "6.0",
+        "CFBundleShortVersionString": version,
+        "CFBundleVersion": version.split("-")[0],
+        "CFBundleSupportedPlatforms": [spec["plist_platforms"][1 if simulator else 0]],
+        "MinimumOSVersion": deploy,
+        "UIDeviceFamily": [3],
+        "NSExtension": {
+            "NSExtensionPointIdentifier": "com.apple.tv-top-shelf",
+            "NSExtensionPrincipalClass": "NJTopShelfProvider",
+        },
+    }
+
+
+def build_top_shelf(app, deploy, sdk, arch, version, simulator=False):
+    """Compiles desktop/tvos/TopShelf.m into Nightjar.app/PlugIns/TopShelf.appex."""
+    appex = app / "PlugIns" / "TopShelf.appex"
+    appex.mkdir(parents=True)
+    target = f"{arch}-apple-tvos{deploy}" + ("-simulator" if simulator else "")
+    subprocess.run(
+        [
+            output("xcrun", "--sdk", sdk, "--find", "clang"),
+            "-target", target,
+            "-isysroot", output("xcrun", "--sdk", sdk, "--show-sdk-path"),
+            "-fobjc-arc", "-fmodules", "-fapplication-extension", "-Os",
+            "-framework", "Foundation", "-framework", "TVServices",
+            # An app extension starts in Foundation's NSExtensionMain, as Xcode links one.
+            "-e", "_NSExtensionMain",
+            "-o", str(appex / "TopShelf"),
+            str(DESKTOP / "tvos" / "TopShelf.m"),
+        ],
+        check=True,
+    )
+    info = top_shelf_info_plist(version, deploy, simulator=simulator)
+    info.update(sdk_build_keys(sdk))
+    with (appex / "Info.plist").open("wb") as plist_file:
+        plistlib.dump(info, plist_file, fmt=plistlib.FMT_BINARY)
+    return appex
+
+
 def copy_licenses(notices, prefix):
     """Copies GPL/third-party notices and FFmpeg patches into the bundle's Licenses/ directory."""
     notices.mkdir(parents=True, exist_ok=True)
@@ -632,7 +691,20 @@ def main():
             plistlib.dump(info, plist_file, fmt=plistlib.FMT_BINARY)
 
         # Ad-hoc sign Nightjar.app (required for Apple Silicon Simulator; sideloaders re-sign .ipa).
-        subprocess.run(["codesign", "--force", "--sign", "-", str(app)], check=True)
+        if platform == "tvos":
+            # The Top Shelf extension, signed before the app that holds it. Both carry the App Group,
+            # which tells a re-signing tool to register it for them.
+            appex = build_top_shelf(app, deploy, sdk, args.arch, version, simulator=args.simulator)
+            entitlements = work / "entitlements.plist"
+            with entitlements.open("wb") as plist_file:
+                plistlib.dump({"com.apple.security.application-groups": [app_group(platform)]}, plist_file)
+            for bundle in (appex, app):
+                subprocess.run(
+                    ["codesign", "--force", "--sign", "-", "--entitlements", str(entitlements), str(bundle)],
+                    check=True,
+                )
+        else:
+            subprocess.run(["codesign", "--force", "--sign", "-", str(app)], check=True)
         subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
 
         ipa_path = work / f"Nightjar-{version}-{platform}-{args.arch}.ipa"

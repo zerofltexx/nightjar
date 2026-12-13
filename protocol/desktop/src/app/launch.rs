@@ -158,6 +158,11 @@ impl App {
         if cli.failed.is_some() {
             return;
         }
+        // A link's game is done once its stream ended: the next link starts another.
+        if cli.stays && cli.finished() {
+            self.cli = None;
+            return;
+        }
         let message = self.launcher.message_shown();
         // The stream and any reconnect are over: --quit-on-exit closes Nightjar once any host reason arrives.
         if cli_stream_settled(
@@ -192,10 +197,16 @@ impl App {
                 };
                 self.launch(host, app, resume, kind, LaunchFrom::CommandLine)
             }
+            cli::Step::Fail(why) if cli.stays => {
+                eprintln!("nightjar: a linked game did not start: {why}");
+                self.cli = None;
+                self.launcher.toast(crate::top_shelf::sentence(&why));
+            }
             cli::Step::Fail(why) => {
                 cli.fail(&why);
                 self.running = false;
             }
+            cli::Step::Close if cli.stays => self.cli = None,
             cli::Step::Close => {
                 eprintln!("nightjar: --host start cancelled");
                 self.running = false;
