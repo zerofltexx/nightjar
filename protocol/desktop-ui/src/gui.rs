@@ -117,12 +117,15 @@ pub fn tv_focus(ctx: &egui::Context, before: Option<egui::Id>) {
             .collect()
     });
     let back = came_from.and_then(|id| candidates.iter().find(|(c, _)| *c == id).copied());
-    if let Some(target) = tv_pick(from.rect, direction, &candidates, back) {
-        ctx.memory_mut(|m| {
+    let target = tv_pick(from.rect, direction, &candidates, back);
+    ctx.memory_mut(|m| {
+        if let Some(target) = target {
             m.request_focus(target);
-            m.move_focus(egui::FocusDirection::None);
-        });
-    }
+        }
+        // egui's own pick (end of the pass) would undo this one, or leave the row where this
+        // one stays.
+        m.move_focus(egui::FocusDirection::None);
+    });
 }
 
 /// The item `direction` of `from` a TV moves to (see [`tv_focus`]).
