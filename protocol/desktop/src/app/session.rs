@@ -288,7 +288,10 @@ impl App {
             .then(|| {
                 let style =
                     crate::glyphs::Style::of_brands(self.pads.pads.iter().map(gamepad::Pad::brand));
-                pad_menu_hint(self.pads.menu_combo(), self.pads.quit_combo(), |combo| {
+                // Start+Back as a PlayStation or Switch controller names them (Options+Share).
+                let start_back = (style != crate::glyphs::Style::Xbox)
+                    .then(|| style.chord(&[style.start(), style.select()]));
+                pad_menu_hint(self.pads.menu_combo(), self.pads.quit_combo(), start_back, |combo| {
                     style.quit_combo(combo)
                 })
             })
@@ -1424,16 +1427,21 @@ pub(crate) fn start_toast(
 
 /// Under gamescope, where the controller is the input and Steam keeps the Guide button, the
 /// start toast names the chosen "Buttons to show/hide the Control Center" (`name`, as the controller
-/// names its buttons); None when it is Unset (the hotkeys then), or the same as the quit combo.
+/// names its buttons; `start_back`, Start+Back in the names of a controller that is no Xbox's);
+/// None when it is Unset (the hotkeys then), or the same as the quit combo.
 pub(crate) fn pad_menu_hint(
     menu: crate::config::GamepadMenuCombo,
     quit: crate::config::GamepadQuitCombo,
+    start_back: Option<String>,
     name: impl Fn(crate::config::GamepadQuitCombo) -> String,
 ) -> Option<String> {
     use crate::config::GamepadMenuCombo;
     match (menu, menu.quit()) {
         (GamepadMenuCombo::Unset, _) => None,
-        (_, None) => Some(tr("Start+Back opens the Control Center").to_owned()),
+        (_, None) => Some(match start_back {
+            Some(names) => trf("{} opens the Control Center", &[&names]),
+            None => tr("Start+Back opens the Control Center").to_owned(),
+        }),
         (_, Some(combo)) if combo == quit => None,
         (_, Some(combo)) => Some(trf("{} opens the Control Center", &[&name(combo)])),
     }

@@ -744,10 +744,15 @@ fn the_pointer_follows_real_controller_and_mouse_input_only() {
 fn under_gamescope_a_stream_starts_with_start_back_and_the_hdr_note() {
     use crate::config::{GamepadMenuCombo, GamepadQuitCombo};
     let name = |combo: GamepadQuitCombo| format!("{combo:?}");
-    let pad = |menu| pad_menu_hint(menu, GamepadQuitCombo::StartSelectLbRb, name);
+    let pad = |menu| pad_menu_hint(menu, GamepadQuitCombo::StartSelectLbRb, None, name);
     assert_eq!(
         start_toast(None, None, pad(GamepadMenuCombo::StartSelect), true),
         "Start+Back opens the Control Center"
+    );
+    assert_eq!(
+        pad_menu_hint(GamepadMenuCombo::StartSelect, GamepadQuitCombo::StartSelectLbRb, Some("Options+Share".into()), name),
+        Some("Options+Share opens the Control Center".into()),
+        "a DualSense's own names, on an Apple TV"
     );
     assert_eq!(
         start_toast(None, Some(HDR_OFF_NOTE), pad(GamepadMenuCombo::StartSelect), true),
