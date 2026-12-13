@@ -25,8 +25,10 @@ fn an_emptied_config_directory_gets_its_kept_files_back() {
     let _ = std::fs::remove_dir_all(&dir);
 
     let store = Store::at(dir.clone()).unwrap();
-    let mut settings = Settings::default();
-    settings.width = 1280;
+    let mut settings = Settings {
+        width: 1280,
+        ..Settings::default()
+    };
     store.save_settings(&settings).unwrap();
     store.save_hosts(&[]).unwrap();
     store.save_recents(&[]).unwrap();

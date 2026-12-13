@@ -252,10 +252,10 @@ fn restore_backups(dir: &Path) {
     for name in BACKED_UP_FILES {
         let path = dir.join(name);
         if path.exists() {
-            if (backup.load)(name).is_none() {
-                if let Ok(bytes) = std::fs::read(&path) {
-                    back_up_copy(&path, &bytes);
-                }
+            if (backup.load)(name).is_none()
+                && let Ok(bytes) = std::fs::read(&path)
+            {
+                back_up_copy(&path, &bytes);
             }
             continue;
         }
